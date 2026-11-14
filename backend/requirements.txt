@@ -40,7 +40,7 @@ numpy==1.26.4
 # opencv-python-headless==4.10.0.84
 
 # Graph / Roadmap
-# networkx — removed (not used)
+networkx==3.3           # topic prerequisite graph in roadmap_generator.py
 
 # ML — removed (not imported anywhere)
 # xgboost==2.1.1

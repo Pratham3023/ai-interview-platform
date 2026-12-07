@@ -111,14 +111,15 @@ async def _seed_questions_if_needed(db):
 
         count = await db.questions.count_documents({})
         if count > 0:
-            # Already seeded: keep coding questions in sync with questions.json so
-            # updated difficulties and test cases reach existing databases.
+            # Already seeded: keep questions that have a fixed _id in sync with
+            # questions.json, so new questions, difficulties and test cases reach
+            # existing databases without a manual re-seed.
             synced = 0
             for q in questions:
-                if q.get("type") == "coding" and "_id" in q:
+                if "_id" in q:
                     await db.questions.replace_one({"_id": q["_id"]}, q, upsert=True)
                     synced += 1
-            logger.info("Synced %d coding questions from questions.json.", synced)
+            logger.info("Synced %d questions from questions.json.", synced)
             return
 
         for q in questions:

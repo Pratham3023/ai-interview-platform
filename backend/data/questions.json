@@ -12538,5 +12538,2793 @@
         "ideal_answer": "Proper implementation.",
         "test_cases": [],
         "auto_gradable": false
+    },
+    {
+        "_id": "17752984-1e6c-563e-8892-fad78f050b9b",
+        "question": "Math: A shopkeeper buys an item for \u20b9800 and sells it for \u20b9920. What is the profit percentage?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "easy",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 18%",
+            "B) 20%",
+            "C) 12%",
+            "D) 15%"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "880b8d29-d381-5f19-85f2-9e5743634aa0",
+        "question": "Math: A can finish a job in 12 days and B in 18 days. Working together, how many days will they take?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "medium",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 7.2 days",
+            "B) 8 days",
+            "C) 7.5 days",
+            "D) 6 days"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "a2e45b06-c7a8-5dd0-b3b9-8e4ccc1b8166",
+        "question": "Math: What is the simple interest on \u20b95,000 at 8% per annum for 3 years?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "easy",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) \u20b91,200",
+            "B) \u20b91,000",
+            "C) \u20b91,400",
+            "D) \u20b91,260"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "5be5874e-2f88-51ce-a04f-bb06ca86c832",
+        "question": "Math: What is the compound interest on \u20b910,000 at 10% per annum for 2 years, compounded annually?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "medium",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) \u20b92,010",
+            "B) \u20b92,200",
+            "C) \u20b92,100",
+            "D) \u20b92,000"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "a2939630-1b9f-50ca-bd22-142aad48f60b",
+        "question": "Math: The average of 5 numbers is 24. If one number is removed, the average of the rest becomes 22. Which number was removed?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "medium",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 28",
+            "B) 34",
+            "C) 30",
+            "D) 32"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "e1d93212-f768-5e23-ae73-d57c594a112a",
+        "question": "Math: A train 150 m long crosses a pole in 10 seconds. What is its speed in km/h?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "medium",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 45 km/h",
+            "B) 15 km/h",
+            "C) 54 km/h",
+            "D) 60 km/h"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "15782768-b7c9-556a-aaea-31882f2687f5",
+        "question": "Math: A boat goes 24 km downstream in 2 hours and the same distance upstream in 3 hours. What is the speed of the stream?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "hard",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 2.5 km/h",
+            "B) 4 km/h",
+            "C) 2 km/h",
+            "D) 3 km/h"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "d8065c07-f4c0-5ace-99c4-6b635cab732b",
+        "question": "Math: In how many different ways can the letters of the word 'APPLE' be arranged?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "hard",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 60",
+            "B) 30",
+            "C) 120",
+            "D) 24"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "f650267b-c389-5ea1-a7f3-f76bf242f7dd",
+        "question": "Math: Two fair dice are rolled. What is the probability that the sum is 7?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "medium",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 1/12",
+            "B) 1/6",
+            "C) 7/36",
+            "D) 5/36"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "f7c2b286-27e6-575a-a8c0-a64ede8e2330",
+        "question": "Math: A price rises by 20% and then falls by 20%. What is the net change?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "medium",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 2% decrease",
+            "B) No change",
+            "C) 4% decrease",
+            "D) 4% increase"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "4fd7e744-c59f-55eb-a551-59da1a24bcdd",
+        "question": "Math: What is the LCM of 12, 18 and 30?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "easy",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 60",
+            "B) 180",
+            "C) 90",
+            "D) 360"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "a799fb45-ae41-5a9f-ab7d-304a1c983ad5",
+        "question": "Math: A 40-litre mixture has milk and water in the ratio 3:1. How much water must be added to make the ratio 3:2?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "hard",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 20 litres",
+            "B) 5 litres",
+            "C) 10 litres",
+            "D) 15 litres"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "54eb2626-9631-53e9-9c06-cec2f26991d4",
+        "question": "Math: 6 workers can build a wall in 10 days. How many days will 15 workers take at the same rate?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "easy",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 4 days",
+            "B) 25 days",
+            "C) 5 days",
+            "D) 6 days"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "28e88ca7-6818-5cd5-94a2-2762d66337e9",
+        "question": "Math: What is the angle between the hour and minute hands of a clock at 3:15?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "hard",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 22.5\u00b0",
+            "B) 15\u00b0",
+            "C) 0\u00b0",
+            "D) 7.5\u00b0"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "d0cfbc8e-5094-58ff-ae18-8e4fbe12b4bc",
+        "question": "Math: The sum of three consecutive even numbers is 78. What is the largest of them?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "easy",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 24",
+            "B) 30",
+            "C) 26",
+            "D) 28"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "84a9630e-5756-5b38-ac51-78e57ccdac85",
+        "question": "Analytical: Which number comes next in the series: 3, 9, 27, 81, ...?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "easy",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 243",
+            "B) 162",
+            "C) 324",
+            "D) 216"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "616b05df-f9d5-56f1-a19b-c76b326ee96c",
+        "question": "Analytical: Which number comes next in the series: 2, 3, 5, 7, 11, 13, ...?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "medium",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 17",
+            "B) 15",
+            "C) 19",
+            "D) 14"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "3f8c101e-562a-5534-a1ac-6182ff707c5b",
+        "question": "Analytical: Which number comes next in the series: 1, 1, 2, 3, 5, 8, ...?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "easy",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 11",
+            "B) 15",
+            "C) 12",
+            "D) 13"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "a9509f1b-d4ac-52cc-b80a-effcfa1d19f8",
+        "question": "Analytical: If CAT is coded as DBU, how is DOG coded?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "easy",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) FQI",
+            "B) DPH",
+            "C) EPH",
+            "D) EPI"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "a22c1368-0f65-5832-9894-d470a26da698",
+        "question": "Analytical: Pointing to a man, Riya says, 'He is the son of my grandfather's only son.' How is the man related to Riya?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "medium",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Uncle",
+            "B) Brother",
+            "C) Cousin",
+            "D) Father"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "272cb978-9e25-5ad0-b037-c0022f8d855e",
+        "question": "Analytical: Statements: Some cats are dogs. All dogs are birds. Conclusion: Some cats are birds. Is the conclusion:",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "hard",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Definitely false",
+            "B) Cannot be determined",
+            "C) Definitely true",
+            "D) True only if all cats are dogs"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "064efb27-7f0f-501c-a77d-89bf09d265b0",
+        "question": "Analytical: Find the odd one out: 8, 27, 64, 100, 125",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "easy",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 100",
+            "B) 27",
+            "C) 64",
+            "D) 125"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "3ed2c3ea-02f3-51b2-b9c2-798ad1bd78a8",
+        "question": "Analytical: You face north, turn 90\u00b0 right, then turn 180\u00b0, then turn 90\u00b0 left. Which direction are you facing now?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "medium",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) South",
+            "B) North",
+            "C) West",
+            "D) East"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "ba647829-5241-53bb-b1eb-00b83679927b",
+        "question": "Analytical: If today is Wednesday, what day of the week will it be 100 days from today?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "medium",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Friday",
+            "B) Thursday",
+            "C) Sunday",
+            "D) Saturday"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "7c3c90cd-2a4e-58ca-8688-728659c066ff",
+        "question": "Analytical: Five people sit in a row. A is left of B, D sits between A and B, C is right of B, and E is at the far right. Who sits in the middle?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "hard",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) D",
+            "B) B",
+            "C) A",
+            "D) C"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "b179e45f-bbb5-5e5b-a39b-f71a55f3447a",
+        "question": "Analytical: Find the next number: 7, 10, 8, 11, 9, 12, ...",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "medium",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 14",
+            "B) 10",
+            "C) 13",
+            "D) 11"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "febbca41-99a4-5caa-ab18-aae3fd01312f",
+        "question": "Analytical: In a code, MONKEY is written as XDJMNL. How is TIGER written in that code?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "hard",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) UJHFS",
+            "B) SHFDQ",
+            "C) QFDHS",
+            "D) QDFHS"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "2b50932b-13eb-525a-9f19-f3c6e060ade8",
+        "question": "Analytical: Statements: All roses are flowers. Some flowers fade quickly. Which conclusion definitely follows?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "hard",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) All flowers are roses",
+            "B) None of the given conclusions definitely follows",
+            "C) Some roses fade quickly",
+            "D) No rose fades quickly"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "3fe19cc2-baf7-5feb-ab1e-577f99570c84",
+        "question": "Analytical: A cube painted on all faces is cut into 27 equal smaller cubes. How many small cubes have exactly two painted faces?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "hard",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 12",
+            "B) 8",
+            "C) 24",
+            "D) 6"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "22d26971-578b-555f-88e8-879467b01e07",
+        "question": "Analytical: Which number comes next in the series: 1, 4, 9, 16, 25, ...?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "easy",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 36",
+            "B) 30",
+            "C) 35",
+            "D) 49"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "4aaad904-795b-53a7-a373-b1bd65148a1a",
+        "question": "Verbal: Choose the synonym for 'Benevolent'",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "easy",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Hostile",
+            "B) Kind",
+            "C) Greedy",
+            "D) Lazy"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "3669a784-b9c7-500b-b22d-80ebd92bb3f7",
+        "question": "Verbal: Choose the antonym for 'Scarce'",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "easy",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Abundant",
+            "B) Meagre",
+            "C) Rare",
+            "D) Limited"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "bdfd877c-55d4-563b-a6bd-0dbb35156b0b",
+        "question": "Verbal: Choose the synonym for 'Ephemeral'",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "medium",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Important",
+            "B) Ethereal",
+            "C) Eternal",
+            "D) Short-lived"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "34de5f3c-696a-5eff-a935-c0cbbbb59e11",
+        "question": "Verbal: Choose the antonym for 'Candid'",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "medium",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Honest",
+            "B) Frank",
+            "C) Evasive",
+            "D) Open"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "6035236d-bbd5-53cd-bbe1-e4dbfb41499f",
+        "question": "Verbal: Choose the correctly spelled word:",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "medium",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Accomodate",
+            "B) Acommodate",
+            "C) Accommodate",
+            "D) Acomodate"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "2ee7fff4-edef-5466-a18e-7166e965617b",
+        "question": "Verbal: Neither the manager nor the employees ______ aware of the change.",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "hard",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) is",
+            "B) were",
+            "C) was",
+            "D) has been"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "506e2c9b-97e4-5829-a262-62babfc39692",
+        "question": "Verbal: He is very good ______ mathematics.",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "easy",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) at",
+            "B) with",
+            "C) on",
+            "D) in"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "a7985795-ccc8-5492-baa6-0cf3f1509455",
+        "question": "Verbal: What does the idiom 'to break the ice' mean?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "easy",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) To end a friendship",
+            "B) To start a conversation in an awkward situation",
+            "C) To cool down a drink",
+            "D) To destroy something valuable"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "26db7132-0ef6-5320-b663-3edb59fd069a",
+        "question": "Verbal: Choose the word closest in meaning to 'Meticulous'",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "medium",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Quick",
+            "B) Careless",
+            "C) Generous",
+            "D) Careful and precise"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "174bd7e8-93fa-59a0-be80-75108ab9911f",
+        "question": "Verbal: Choose the grammatically correct sentence:",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "hard",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Each of the students have submitted the assignment.",
+            "B) Each of the students have submit the assignment.",
+            "C) Each of the student has submitted the assignment.",
+            "D) Each of the students has submitted the assignment."
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "cd73f143-4ecd-5592-b565-e2843010a1a1",
+        "question": "Verbal: One word for 'a person who can speak many languages':",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "medium",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Optimist",
+            "B) Philanthropist",
+            "C) Polyglot",
+            "D) Bibliophile"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "15f0d789-0864-5bf2-84a1-855c76cf49f3",
+        "question": "Verbal: Choose the antonym for 'Diligent'",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "easy",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Lazy",
+            "B) Hardworking",
+            "C) Attentive",
+            "D) Careful"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "68077cb0-072f-5400-a880-658ab6208c75",
+        "question": "Verbal: The meeting has been put ______ until next week.",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "medium",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) up",
+            "B) in",
+            "C) off",
+            "D) on"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "69b522cc-715f-5070-9a75-4f19876b54ec",
+        "question": "Verbal: Choose the passive form of: 'The chef cooked the meal.'",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "medium",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) The meal is cooked by the chef.",
+            "B) The meal was cooked by the chef.",
+            "C) The meal had cooked by the chef.",
+            "D) The chef was cooked by the meal."
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "bdbda436-63e8-56fb-bc4e-8ac6e7a36c0a",
+        "question": "Verbal: What does 'a blessing in disguise' mean?",
+        "topic": "General Aptitude",
+        "role_category": "general",
+        "difficulty": "easy",
+        "type": "aptitude_mcq",
+        "requires_code": false,
+        "options": [
+            "A) A secret gift",
+            "B) Something good that seemed bad at first",
+            "C) A religious ceremony",
+            "D) A hidden curse"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "6bec9367-2b58-54ee-8e6d-7a45d8a55612",
+        "question": "Role Knowledge MCQ: What is the time complexity of binary search on a sorted array?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) O(1)",
+            "B) O(n)",
+            "C) O(log n)",
+            "D) O(n log n)"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "20c2e2bd-b6ea-58e5-9ce3-0b23ec279cce",
+        "question": "Role Knowledge MCQ: Which data structure follows Last-In-First-Out (LIFO)?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Heap",
+            "B) Hash map",
+            "C) Stack",
+            "D) Queue"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "bea0f161-a8ee-5405-8805-30890319a6c2",
+        "question": "Role Knowledge MCQ: Which HTTP method is idempotent and used to replace a resource entirely?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) PATCH",
+            "B) PUT",
+            "C) POST",
+            "D) CONNECT"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "cf8eb4e3-63bd-530c-9ca5-ce15f1ebb073",
+        "question": "Role Knowledge MCQ: Which HTTP status code means 'Not Found'?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 403",
+            "B) 404",
+            "C) 500",
+            "D) 400"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "6b0d2219-23b7-5482-a4fa-8da917d07903",
+        "question": "Role Knowledge MCQ: Which SQL clause filters groups after aggregation?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) ORDER BY",
+            "B) LIMIT",
+            "C) WHERE",
+            "D) HAVING"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "8d7bb4bc-a638-57e9-809c-85fec3ab6f28",
+        "question": "Role Knowledge MCQ: What is the main goal of database normalization?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Compress table storage",
+            "B) Encrypt sensitive columns",
+            "C) Duplicate data to speed up reads",
+            "D) Reduce data redundancy and update anomalies"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "27b6674a-5bbb-5f9b-a1e3-6d0ad1de9a48",
+        "question": "Role Knowledge MCQ: In ACID, what does the 'I' stand for?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Indexing",
+            "B) Integrity",
+            "C) Idempotency",
+            "D) Isolation"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "237e4dab-6d6f-53bc-a9a0-5749caf03cb6",
+        "question": "Role Knowledge MCQ: Which index structure do most relational databases use by default?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "hard",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) B-tree",
+            "B) Hash table",
+            "C) Trie",
+            "D) Bitmap"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "07e1601f-1ad9-5795-aeb2-a6a811d9d4d8",
+        "question": "Role Knowledge MCQ: What is a deadlock?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Memory that is never freed",
+            "B) Processes each wait for a resource held by another, so none can proceed",
+            "C) A process using 100% of the CPU",
+            "D) A thread that has crashed"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "65558a36-8189-5c9c-928a-425f75d9a966",
+        "question": "Role Knowledge MCQ: Which Git command creates a new branch and switches to it?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) git merge feature",
+            "B) git checkout -b feature",
+            "C) git branch -d feature",
+            "D) git push -b feature"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "fb95f8a6-3646-502e-9cdb-ee7ca00991ff",
+        "question": "Role Knowledge MCQ: Which design pattern ensures a class has only one instance?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Decorator",
+            "B) Singleton",
+            "C) Observer",
+            "D) Factory"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "6d70818f-ec60-5c51-9753-0420768bbc60",
+        "question": "Role Knowledge MCQ: In SOLID, what does the 'L' stand for?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Liskov Substitution Principle",
+            "B) Law of Demeter",
+            "C) Loose Coupling",
+            "D) Layered Architecture"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "1ebcf6c7-8f6d-532f-ae34-a4d2dda034ca",
+        "question": "Role Knowledge MCQ: What is the worst-case time complexity of quicksort?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) O(n log n)",
+            "B) O(n\u00b2)",
+            "C) O(n)",
+            "D) O(log n)"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "4411dbaa-9a4c-5aeb-a14c-44da9e1ccf09",
+        "question": "Role Knowledge MCQ: Which data structure gives average O(1) lookup by key?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Linked list",
+            "B) Sorted array",
+            "C) Binary search tree",
+            "D) Hash table"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "ea855c62-b5c4-52aa-9363-400e57942e6d",
+        "question": "Role Knowledge MCQ: What does REST stand for?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Remote Execution Service Transfer",
+            "B) Reliable Equal State Transmission",
+            "C) Rapid Endpoint Service Technology",
+            "D) Representational State Transfer"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "5e59af6c-558e-56f9-96f7-561b825ca822",
+        "question": "Role Knowledge MCQ: What does the CAP theorem state?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "hard",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) A distributed system can always guarantee consistency, availability and partition tolerance",
+            "B) Partition tolerance can be traded for faster writes on a single node",
+            "C) Caching always improves performance",
+            "D) During a network partition, a distributed system must choose between consistency and availability"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "802860da-055b-5de9-b089-bc7ce409dbc4",
+        "question": "Role Knowledge MCQ: In Python, what does the 'is' operator compare?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Value equality",
+            "B) Object identity",
+            "C) Types",
+            "D) Hash values"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "155ce7c0-0bfd-50a0-ab19-61cef52a35de",
+        "question": "Role Knowledge MCQ: In Java, which keyword prevents a class from being subclassed?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) static",
+            "B) final",
+            "C) abstract",
+            "D) const"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "97214875-9c34-5742-8243-3a29bdf8cbda",
+        "question": "Role Knowledge MCQ: How do threads differ from processes?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) There is no difference",
+            "B) Threads of the same process share memory; processes have separate memory",
+            "C) Threads cannot run concurrently",
+            "D) Processes share memory; threads do not"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "8037fffe-5609-5451-8f26-4f9516c803a1",
+        "question": "Role Knowledge MCQ: What is the trade-off of adding a database index?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Automatic backups at the cost of storage",
+            "B) Encryption at the cost of speed",
+            "C) Faster reads, but extra storage and slower writes",
+            "D) Faster writes, but slower reads"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "d4618160-d931-5f06-9594-886fc8e368c2",
+        "question": "Role Knowledge MCQ: Which layer of the TCP/IP model does HTTP belong to?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Application",
+            "B) Network",
+            "C) Transport",
+            "D) Data link"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "fac7a8aa-4a11-5214-9069-8167a838c2da",
+        "question": "Role Knowledge MCQ: What does the signature of a JWT guarantee?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "hard",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) The user is currently online",
+            "B) The payload is encrypted",
+            "C) The token has not been tampered with",
+            "D) The token never expires"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "b47be795-dec4-53a3-bc2b-58275f9360af",
+        "question": "Role Knowledge MCQ: Which of these is NOT a NoSQL database?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Redis",
+            "B) MongoDB",
+            "C) PostgreSQL",
+            "D) Cassandra"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "912aa320-ab89-5fdc-a637-34db0bd568ca",
+        "question": "Role Knowledge MCQ: What is the extra space used by recursive DFS on a tree of height h?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "hard",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) O(h)",
+            "B) O(n\u00b2)",
+            "C) O(2^h)",
+            "D) O(1)"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "8da9801b-c9a6-5921-a323-cf975eaad9e0",
+        "question": "Role Knowledge MCQ: What does 'eventual consistency' mean?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "hard",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) If no new updates are made, all replicas eventually return the same value",
+            "B) Data is never replicated",
+            "C) Every read always returns the latest write",
+            "D) Writes are rejected during failures"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "bf050e86-7330-5138-9457-3328d55ab8b8",
+        "question": "Role Knowledge MCQ: What does polymorphism mean in OOP?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Creating objects from a class",
+            "B) Hiding an object's data",
+            "C) One interface, many implementations",
+            "D) Copying a class"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "198926c5-1ed8-5bcf-a09a-6ae17489cf32",
+        "question": "Role Knowledge MCQ: Which HTTP status code means the client must authenticate?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 302",
+            "B) 401",
+            "C) 403",
+            "D) 409"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "bc036138-95ec-53ca-a5c7-215d6343a55e",
+        "question": "Role Knowledge MCQ: What is a message queue such as RabbitMQ or Kafka mainly used for?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Serving static files",
+            "B) Replacing a relational database",
+            "C) Decoupling producers and consumers with asynchronous messages",
+            "D) Rendering HTML"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "fb0d726c-06fd-574c-9cc5-c5f397d5f39d",
+        "question": "Role Knowledge MCQ: Which of these sorting algorithms is stable?",
+        "topic": "Software Engineering",
+        "role_category": "software_engineering",
+        "difficulty": "hard",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Selection sort",
+            "B) Heap sort",
+            "C) Merge sort",
+            "D) Quick sort"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "a30cb802-3fe1-5e57-8c44-baceef4899b0",
+        "question": "Role Knowledge MCQ: Which HTML tag defines the most important (largest) heading?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) <h1>",
+            "B) <h6>",
+            "C) <head>",
+            "D) <header>"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "e8d8a9cf-802a-544a-831e-b97e39a92316",
+        "question": "Role Knowledge MCQ: Which CSS property lets flex items wrap onto multiple lines?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) flex-direction",
+            "B) flex-wrap",
+            "C) align-items",
+            "D) justify-content"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "503045d0-64ff-5a86-adae-70bc57098885",
+        "question": "Role Knowledge MCQ: What is the default value of the CSS 'position' property?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) absolute",
+            "B) fixed",
+            "C) relative",
+            "D) static"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "ab8113cf-5822-5f74-8ca8-d2c394cb019d",
+        "question": "Role Knowledge MCQ: Which selector has the highest specificity?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) .header",
+            "B) #header",
+            "C) *",
+            "D) header"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "876f41fb-7992-59e4-a817-4d6c4ec542eb",
+        "question": "Role Knowledge MCQ: Which CSS unit is relative to the root element's font size?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) vh",
+            "B) em",
+            "C) px",
+            "D) rem"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "16a9b301-96ab-5413-8d6d-69436c7e47e0",
+        "question": "Role Knowledge MCQ: What does 'box-sizing: border-box' do?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Width and height include padding and border",
+            "B) Borders are removed",
+            "C) Margin is included in the width",
+            "D) Width excludes padding"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "0fb63e51-8f1c-533b-94b7-8b5a874cc44c",
+        "question": "Role Knowledge MCQ: In JavaScript, what does typeof null return?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) \"null\"",
+            "B) \"object\"",
+            "C) \"number\"",
+            "D) \"undefined\""
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "6e9933d4-5076-547c-9fb0-25872ff63bfc",
+        "question": "Role Knowledge MCQ: What does [1, 2, 3].map(x => x * 2) return?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 6",
+            "B) undefined",
+            "C) [1, 2, 3, 1, 2, 3]",
+            "D) [2, 4, 6]"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "77fe9e5b-9645-5eb9-843f-b8cd2d9a6bbb",
+        "question": "Role Knowledge MCQ: How does 'let' differ from 'var'?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) let is function-scoped; var is block-scoped",
+            "B) let can be redeclared in the same scope",
+            "C) let is block-scoped; var is function-scoped",
+            "D) There is no difference"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "3b7f9679-4556-5f01-bbfa-b8c49f7e62f3",
+        "question": "Role Knowledge MCQ: What does console.log(0.1 + 0.2 === 0.3) print?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) NaN",
+            "B) TypeError",
+            "C) true",
+            "D) false"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "19d0e8af-a02f-56a8-9745-7d04bd2f3a70",
+        "question": "Role Knowledge MCQ: Which method stops an event from bubbling up the DOM?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) event.halt()",
+            "B) event.preventDefault()",
+            "C) event.cancel()",
+            "D) event.stopPropagation()"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "0461795c-5901-5c7f-94f6-2865c366b0e8",
+        "question": "Role Knowledge MCQ: async/await in JavaScript is built on top of:",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) setTimeout",
+            "B) Promises",
+            "C) Web Workers",
+            "D) XMLHttpRequest"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "c26738b6-ed17-5105-a3eb-cc5a54b34d9b",
+        "question": "Role Knowledge MCQ: Why does React need a 'key' prop on list items?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) To sort the list",
+            "B) To identify which items changed, were added or removed",
+            "C) To style each item",
+            "D) To encrypt the list"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "3d5cc0db-22b3-5a72-b78c-7e039d8128da",
+        "question": "Role Knowledge MCQ: What is useMemo used for in React?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Creating refs to DOM nodes",
+            "B) Caching a computed value between renders",
+            "C) Fetching data",
+            "D) Managing global state"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "5181a25e-4e96-5e7f-9b43-1fb584138310",
+        "question": "Role Knowledge MCQ: What makes a React component re-render?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Calling console.log",
+            "B) A CSS change",
+            "C) Changing a ref's .current value",
+            "D) A change in its state or props"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "675cf4f8-46f3-52a5-9287-c3bf0c3d8050",
+        "question": "Role Knowledge MCQ: What is the safe way to increment state based on its previous value?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) count++",
+            "B) setCount(count++)",
+            "C) setCount(prev => prev + 1)",
+            "D) this.count = count + 1"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "75983e89-f5b9-5616-8185-fab360456f61",
+        "question": "Role Knowledge MCQ: When does useEffect with an empty dependency array run?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) After every render",
+            "B) Never",
+            "C) Before the first render",
+            "D) Once, after the first render"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "76c3a8a7-8ca4-5660-bcf6-09b788cfd230",
+        "question": "Role Knowledge MCQ: Which of these is a JavaScript module bundler?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Babel",
+            "B) Prettier",
+            "C) Webpack",
+            "D) ESLint"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "36bc22f9-c18d-5183-bbc3-f1fa7db62128",
+        "question": "Role Knowledge MCQ: What does CORS control?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Which other origins may read a resource from the browser",
+            "B) Cookie expiry",
+            "C) Response compression",
+            "D) Browser caching"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "6c36f66d-9b7e-50d7-81d9-c00f2d80bf07",
+        "question": "Role Knowledge MCQ: Which browser storage keeps data after the browser is closed?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) The call stack",
+            "B) A JavaScript variable",
+            "C) sessionStorage",
+            "D) localStorage"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "2b1f45ef-2b25-529f-a666-7a0feb30ca08",
+        "question": "Role Knowledge MCQ: What is the 'alt' attribute on an <img> for?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) A text alternative for screen readers and failed loads",
+            "B) Lazy loading",
+            "C) Setting the image size",
+            "D) Tooltip styling"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "84b814ad-56f2-567c-aa0e-d1f14b2265fe",
+        "question": "Role Knowledge MCQ: Which semantic element should wrap the main navigation links?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) <div>",
+            "B) <nav>",
+            "C) <span>",
+            "D) <section>"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "66fca786-5e1f-5b34-967f-c3a4ab2ac8df",
+        "question": "Role Knowledge MCQ: What does the Core Web Vital LCP measure?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "hard",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Loading: when the largest content element is painted",
+            "B) Interactivity",
+            "C) Server response time",
+            "D) Visual stability"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "ffcf5a56-a66d-582d-afd2-ff6bfd162219",
+        "question": "Role Knowledge MCQ: What does the Core Web Vital CLS measure?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "hard",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Visual stability: unexpected layout shifts",
+            "B) Input delay",
+            "C) Page load time",
+            "D) Memory use"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "4683dfe2-95a8-56d7-96b9-d6c1d263e269",
+        "question": "Role Knowledge MCQ: What does debouncing a function do?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Cancels all calls permanently",
+            "B) Runs it at most once per fixed interval",
+            "C) Runs it immediately on every call",
+            "D) Waits for a pause in calls before running it"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "a816e962-a7ff-5c43-b528-249b9b4edd91",
+        "question": "Role Knowledge MCQ: What does grid-template-columns: repeat(3, 1fr) create?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) A 3px gap",
+            "B) One column 3 times wider",
+            "C) Three rows",
+            "D) Three equal-width columns"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "741213ac-0098-52ec-898c-ecee74d13d1a",
+        "question": "Role Knowledge MCQ: Which HTTP response header controls browser caching?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Content-Type",
+            "B) Cache-Control",
+            "C) Accept",
+            "D) Authorization"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "8a956934-5087-55b4-b0b6-2fdcfa20ea31",
+        "question": "Role Knowledge MCQ: What does Array.prototype.reduce return?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) A single accumulated value",
+            "B) The first element",
+            "C) A new array of the same length",
+            "D) A boolean"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "e924849c-08d7-574a-a942-6d08190a910b",
+        "question": "Role Knowledge MCQ: setTimeout(() => console.log('A'), 0); Promise.resolve().then(() => console.log('B')); Which logs first?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "hard",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) It depends on the browser",
+            "B) A",
+            "C) Both at the same time",
+            "D) B"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "e29e28e2-592c-5984-88c7-ec2c69fc7fed",
+        "question": "Role Knowledge MCQ: What does a TypeScript interface describe?",
+        "topic": "Frontend",
+        "role_category": "frontend",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) A database table",
+            "B) The shape of an object",
+            "C) A CSS rule",
+            "D) A runtime class"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "e738d6a9-80c8-50da-a670-86986a304a84",
+        "question": "Role Knowledge MCQ: What is the mean of [2, 4, 6, 8]?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 4",
+            "B) 6",
+            "C) 20",
+            "D) 5"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "ba740d85-193f-52ec-8084-aee6828c8767",
+        "question": "Role Knowledge MCQ: What is the median of [3, 1, 4, 1, 5]?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 1",
+            "B) 4",
+            "C) 2.8",
+            "D) 3"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "397ccad5-3ee2-539a-954a-a599c6ae590b",
+        "question": "Role Knowledge MCQ: What is overfitting?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) The model fits training data well but generalizes poorly",
+            "B) The model is too simple to fit the data",
+            "C) The dataset has too many rows",
+            "D) The model trains too slowly"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "a702e5ae-f016-5a13-8a8b-008227e877fe",
+        "question": "Role Knowledge MCQ: Which technique helps reduce overfitting?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Training for many more epochs",
+            "B) Removing the validation set",
+            "C) Adding more irrelevant features",
+            "D) L1/L2 regularization"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "1d26bba3-2108-5506-bc3d-30d190ded564",
+        "question": "Role Knowledge MCQ: Which of these is a supervised learning algorithm?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Linear regression",
+            "B) Apriori",
+            "C) K-means",
+            "D) PCA"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "fca7f596-3239-5035-9948-1f1eb3d073a9",
+        "question": "Role Knowledge MCQ: What type of algorithm is K-means?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Regression",
+            "B) Classification",
+            "C) Unsupervised clustering",
+            "D) Reinforcement learning"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "c662ff72-b33c-54ef-81c2-9dcb69bb848e",
+        "question": "Role Knowledge MCQ: How is precision calculated?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) FP / (FP + TN)",
+            "B) (TP + TN) / Total",
+            "C) TP / (TP + FP)",
+            "D) TP / (TP + FN)"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "c7e63acf-a737-5847-a624-3977c769178a",
+        "question": "Role Knowledge MCQ: How is recall calculated?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) TN / (TN + FP)",
+            "B) TP / (TP + FP)",
+            "C) (TP + TN) / Total",
+            "D) TP / (TP + FN)"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "5c87808a-b7ca-5a90-8542-7a145102fa13",
+        "question": "Role Knowledge MCQ: Which metric is more informative than accuracy on an imbalanced classification dataset?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Accuracy",
+            "B) R-squared",
+            "C) F1-score",
+            "D) Mean squared error"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "f12f4fb6-220f-590f-8613-00fe366c3a2f",
+        "question": "Role Knowledge MCQ: What is PCA mainly used for?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Data cleaning",
+            "B) Classification",
+            "C) Hyperparameter tuning",
+            "D) Dimensionality reduction"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "3d589e62-fa4c-5f9c-a39c-531151a0737b",
+        "question": "Role Knowledge MCQ: A model with high bias tends to:",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Underfit",
+            "B) Fit perfectly",
+            "C) Overfit",
+            "D) Leak data"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "8bfd6277-a83f-5808-997f-28cbcd417cef",
+        "question": "Role Knowledge MCQ: What is cross-validation used for?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Speeding up training",
+            "B) Choosing the plot type",
+            "C) Estimating how well a model generalizes to unseen data",
+            "D) Cleaning missing values"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "f7848e6b-7c61-5bef-bc5a-cef3d1a363ee",
+        "question": "Role Knowledge MCQ: Which pandas method drops rows with missing values?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) df.drop_duplicates()",
+            "B) df.dropna()",
+            "C) df.isnull()",
+            "D) df.fillna()"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "505aef37-0153-5b17-a970-463d2f18a076",
+        "question": "Role Knowledge MCQ: Which pandas accessor selects rows by label?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) df.loc",
+            "B) df.shape",
+            "C) df.iloc",
+            "D) df.values"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "ab64bcdf-7d7f-52ed-83db-e1aeeaad6e88",
+        "question": "Role Knowledge MCQ: What is the shape of np.zeros((3, 4))?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) (4, 3)",
+            "B) (3,)",
+            "C) 12",
+            "D) (3, 4)"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "5c99d1f3-d19f-528f-bd1e-dfc8c27dbe55",
+        "question": "Role Knowledge MCQ: Which activation function outputs values between 0 and 1?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Tanh",
+            "B) Sigmoid",
+            "C) Linear",
+            "D) ReLU"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "24ca0ee9-98f5-588d-bff4-487e4786c4b4",
+        "question": "Role Knowledge MCQ: What can happen if the gradient descent learning rate is too high?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) It always finds the global minimum",
+            "B) It overshoots and may diverge",
+            "C) Nothing changes",
+            "D) It converges more slowly but more accurately"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "515fda4d-e24e-524c-842f-fc3664da6b8c",
+        "question": "Role Knowledge MCQ: Which of these is an example of data leakage?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "hard",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Using test-set information while training",
+            "B) Using a validation set",
+            "C) Normalizing the training data",
+            "D) Shuffling the data"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "992e72d2-4742-56bc-9abb-3e3504412e7c",
+        "question": "Role Knowledge MCQ: Which plot best shows the distribution of one numeric variable?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Histogram",
+            "B) Scatter plot",
+            "C) Line chart over time",
+            "D) Pie chart"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "32c01b7e-27b1-5344-a123-0da2a51ffe96",
+        "question": "Role Knowledge MCQ: What does a correlation coefficient of -0.9 indicate?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) A strong positive relationship",
+            "B) A weak positive relationship",
+            "C) A strong negative linear relationship",
+            "D) No relationship"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "5411cfca-cb49-57fc-b45c-4c8a8d79d4b7",
+        "question": "Role Knowledge MCQ: What is one-hot encoding used for?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Turning categorical values into binary columns",
+            "B) Filling missing values",
+            "C) Scaling numbers to 0-1",
+            "D) Removing outliers"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "e624bf93-aebc-57d8-b61a-e9d6592fbf1f",
+        "question": "Role Knowledge MCQ: A random forest is an ensemble of:",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Decision trees",
+            "B) Linear models",
+            "C) Neural networks",
+            "D) k-nearest neighbours"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "67819c4b-dbd9-58e9-8fb7-4c8f6abf5384",
+        "question": "Role Knowledge MCQ: Which loss function is standard for binary classification?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Huber loss",
+            "B) Mean squared logarithmic error",
+            "C) Binary cross-entropy (log loss)",
+            "D) Mean absolute error"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "77796be7-0f3c-5e9b-bf27-57ee0ce4505b",
+        "question": "Role Knowledge MCQ: With a significance level of 0.05, a p-value of 0.03 means you should:",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Accept the null hypothesis as true",
+            "B) Reject the null hypothesis",
+            "C) Treat the result as not significant",
+            "D) Fail to reject the null hypothesis"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "c0361193-b5ea-5820-bec6-342d73be3e36",
+        "question": "Role Knowledge MCQ: Standardization (z-score scaling) transforms a feature to have:",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Mean 0 and standard deviation 1",
+            "B) Values between 0 and 1",
+            "C) Only positive values",
+            "D) Median 0"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "36b213af-08bb-5f0e-9465-e705e1d42deb",
+        "question": "Role Knowledge MCQ: What does a ROC AUC of 0.5 mean?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) A perfect classifier",
+            "B) It has 50% precision",
+            "C) It always predicts the wrong class",
+            "D) The model is no better than random guessing"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "593aee8c-4d05-52fb-9b03-89e483541d1d",
+        "question": "Role Knowledge MCQ: Which SQL clause aggregates rows into groups?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) JOIN",
+            "B) WHERE",
+            "C) ORDER BY",
+            "D) GROUP BY"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "1a1ce4a3-3d59-5645-99f9-986508d671e3",
+        "question": "Role Knowledge MCQ: Which of these is a gradient boosting library?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Matplotlib",
+            "B) BeautifulSoup",
+            "C) XGBoost",
+            "D) Seaborn"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "b3e2d766-8f3f-50e5-b6a5-1662013354ae",
+        "question": "Role Knowledge MCQ: Which neural network type is best suited to image data?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Recurrent neural network (RNN)",
+            "B) Naive Bayes",
+            "C) Linear regression",
+            "D) Convolutional neural network (CNN)"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "7aa25bc3-1af1-576e-a347-53d65b5edd36",
+        "question": "Role Knowledge MCQ: What is the 'curse of dimensionality'?",
+        "topic": "Data Science",
+        "role_category": "data_science",
+        "difficulty": "hard",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) More features always improve accuracy",
+            "B) Data becomes sparse as features grow, hurting distance-based methods",
+            "C) Training time stays constant with more features",
+            "D) Models cannot handle more than 100 features"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "124bbbff-dc04-5d3a-afee-9935ed75f0f0",
+        "question": "Role Knowledge MCQ: Which command lists running Docker containers?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) docker run",
+            "B) docker ps",
+            "C) docker images",
+            "D) docker build"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "137a5fbf-a56b-566c-94dc-c32ceb523a5d",
+        "question": "Role Knowledge MCQ: Which Dockerfile instruction sets the default command when a container starts?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) RUN",
+            "B) COPY",
+            "C) FROM",
+            "D) CMD"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "953e8275-deaa-5276-bdb1-50739dcd78d3",
+        "question": "Role Knowledge MCQ: How does RUN differ from CMD in a Dockerfile?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) RUN executes at image build time; CMD runs when the container starts",
+            "B) They are identical",
+            "C) RUN runs at container start; CMD at build time",
+            "D) CMD installs packages; RUN exposes ports"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "3696f97d-2789-5362-a9d8-472b662dff39",
+        "question": "Role Knowledge MCQ: What is the smallest deployable unit in Kubernetes?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Node",
+            "B) Service",
+            "C) Pod",
+            "D) Deployment"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "f0c52708-19c8-5503-9587-78d449fa9e35",
+        "question": "Role Knowledge MCQ: Which Kubernetes object gives a set of pods a stable network endpoint?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Service",
+            "B) Secret",
+            "C) ReplicaSet",
+            "D) ConfigMap"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "71f5ae9a-030c-51e0-8e1d-031963fc6d07",
+        "question": "Role Knowledge MCQ: What does a Kubernetes Deployment manage?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) User accounts",
+            "B) ReplicaSets of pods, including rolling updates",
+            "C) Persistent disks",
+            "D) DNS records"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "79003bc5-8551-5a59-9400-6ca3dde8d37f",
+        "question": "Role Knowledge MCQ: Which Linux command changes file permissions?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) chown",
+            "B) chgrp",
+            "C) chmod",
+            "D) umask"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "322e5e28-112d-5c41-87f5-f2f175b48a8c",
+        "question": "Role Knowledge MCQ: What do the permissions 755 mean?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Owner rwx, group r-x, others r-x",
+            "B) Owner rw-, group r--, others r--",
+            "C) Everyone rwx",
+            "D) Owner r-x, group rwx, others rwx"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "b5826887-a3d7-5e0f-8665-e8cd160a1d30",
+        "question": "Role Knowledge MCQ: Which command shows free and used space on mounted filesystems?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) top",
+            "B) df -h",
+            "C) free -h",
+            "D) ls -l"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "26986325-e74e-5916-a870-9eb660b4b5ea",
+        "question": "Role Knowledge MCQ: What is the default port for HTTPS?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 22",
+            "B) 443",
+            "C) 8080",
+            "D) 80"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "b97f0d1a-e911-5eab-9137-005bfa1c5557",
+        "question": "Role Knowledge MCQ: What is the default port for SSH?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) 25",
+            "B) 23",
+            "C) 22",
+            "D) 21"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "a33d9f83-c3ab-5ac9-863b-02f444e4426d",
+        "question": "Role Knowledge MCQ: What does continuous delivery mean?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "hard",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Only unit tests are automated",
+            "B) Developers deploy from their laptops",
+            "C) Code is merged once a month",
+            "D) Every change is kept deployable and can be released with a manual approval"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "3f9e669e-43a9-54ad-b3b4-c9ae066fff14",
+        "question": "Role Knowledge MCQ: Which tool is used for Infrastructure as Code?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Nagios",
+            "B) Terraform",
+            "C) Jenkins",
+            "D) Grafana"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "f1b572db-a46b-5d6b-9242-3e659120fc1e",
+        "question": "Role Knowledge MCQ: What is a blue-green deployment?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Using two different cloud providers",
+            "B) Running two identical environments and switching traffic between them",
+            "C) Rolling back every release",
+            "D) Deploying only on weekends"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "b186047d-7ea9-5514-b6b9-559218e6d59c",
+        "question": "Role Knowledge MCQ: What is a canary release?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Releasing only to developers",
+            "B) Releasing without tests",
+            "C) Releasing to a small subset of users first",
+            "D) Releasing to all users at once"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "01baf10b-bd20-5201-acdf-3b5b3c7d3a8a",
+        "question": "Role Knowledge MCQ: What is Prometheus mainly used for?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Container orchestration",
+            "B) Source control",
+            "C) Collecting metrics and alerting",
+            "D) Configuration management"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "78888cd9-a0d4-5bd2-bcd7-bb14e8fe180f",
+        "question": "Role Knowledge MCQ: Which of these is a configuration management tool?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Ansible",
+            "B) Kibana",
+            "C) Prometheus",
+            "D) Grafana"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "bce3a942-07e6-5f08-8ae2-350f0dd8c8cf",
+        "question": "Role Knowledge MCQ: Which command undoes the last commit but keeps its changes staged?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "hard",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) git checkout HEAD~1",
+            "B) git revert --keep",
+            "C) git reset --hard HEAD~1",
+            "D) git reset --soft HEAD~1"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "f23b5404-6ce4-50ed-a3b0-75e8f0673de7",
+        "question": "Role Knowledge MCQ: In Bash, what does $? hold?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) The PID of the shell",
+            "B) The number of arguments",
+            "C) The exit status of the last command",
+            "D) The last argument"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "14e759fc-ca34-58df-8588-cec732096071",
+        "question": "Role Knowledge MCQ: What does a reverse proxy such as Nginx do?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Forwards client requests to backend servers",
+            "B) Hides the client's IP from websites it visits",
+            "C) Compiles source code",
+            "D) Stores container images"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "7d1c0444-6967-522e-ba13-1992eb4470ca",
+        "question": "Role Knowledge MCQ: Which DNS record type maps a domain to an IPv4 address?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) AAAA",
+            "B) MX",
+            "C) A",
+            "D) CNAME"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "0fd442df-fdc7-50c1-b63c-203cfae6951a",
+        "question": "Role Knowledge MCQ: Which command follows a log file as new lines are written?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) wc -l",
+            "B) head -n 10",
+            "C) cat",
+            "D) tail -f"
+        ],
+        "correct_option": "D",
+        "expected_keywords": []
+    },
+    {
+        "_id": "af9e52aa-5b68-5886-b001-b95f14fc9010",
+        "question": "Role Knowledge MCQ: How should you order a Dockerfile to make the most of layer caching?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "hard",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Copy all source code first",
+            "B) Put rarely changing steps (like installing dependencies) before copying source code",
+            "C) Order does not affect caching",
+            "D) Put every command in one RUN line"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "dccd7a27-429d-5051-bcb0-e697c39362c1",
+        "question": "Role Knowledge MCQ: What is a container registry?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) A store for container images, like Docker Hub",
+            "B) A Kubernetes node",
+            "C) A log aggregator",
+            "D) A list of running containers"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "90cc0772-656a-5c5c-8ab8-2f6a8ffbe7c3",
+        "question": "Role Knowledge MCQ: How does an SLO differ from an SLA?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "hard",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) An SLO is an internal reliability target; an SLA is a contract with consequences",
+            "B) An SLO only applies to databases",
+            "C) They are the same",
+            "D) An SLA is internal; an SLO is a contract"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "01b9f7b4-8d4e-5278-a984-ddfdbbeb4f77",
+        "question": "Role Knowledge MCQ: What is horizontal scaling?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Reducing the number of servers",
+            "B) Adding more machines or instances",
+            "C) Upgrading to a bigger machine",
+            "D) Adding more disk to one server"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "240f2d3c-50a3-5def-b544-cff1e667994d",
+        "question": "Role Knowledge MCQ: Which AWS service runs containers without you managing servers?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "hard",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Amazon S3",
+            "B) AWS Fargate",
+            "C) Amazon Route 53",
+            "D) Amazon EC2"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
+    },
+    {
+        "_id": "b9998879-f852-5047-bb98-1c2520e2b9a9",
+        "question": "Role Knowledge MCQ: Which Kubernetes object should hold sensitive data like passwords?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) Secret",
+            "B) Ingress",
+            "C) ConfigMap",
+            "D) Pod"
+        ],
+        "correct_option": "A",
+        "expected_keywords": []
+    },
+    {
+        "_id": "08e4f8dd-7f0b-53b2-b8f5-b46619a29c59",
+        "question": "Role Knowledge MCQ: Why does a load balancer run health checks?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "medium",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) To encrypt traffic",
+            "B) To compress responses",
+            "C) To stop sending traffic to unhealthy instances",
+            "D) To scale the database"
+        ],
+        "correct_option": "C",
+        "expected_keywords": []
+    },
+    {
+        "_id": "bf02e420-e506-53a3-80d0-ce82a3140b70",
+        "question": "Role Knowledge MCQ: Which command lists pods in Kubernetes?",
+        "topic": "DevOps",
+        "role_category": "devops",
+        "difficulty": "easy",
+        "type": "role_mcq",
+        "requires_code": false,
+        "options": [
+            "A) docker ps -k",
+            "B) kubectl get pods",
+            "C) kubectl run pods",
+            "D) kube get pod-list"
+        ],
+        "correct_option": "B",
+        "expected_keywords": []
     }
 ]

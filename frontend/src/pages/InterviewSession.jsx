@@ -649,7 +649,7 @@ export default function InterviewSession() {
                             <li key={t.label}>
                               <span style={{ color: t.passed ? 'var(--success)' : 'var(--danger)' }}>{t.passed ? '✓' : '✗'}</span> {t.label}
                               {!t.passed && t.error && <div style={{ whiteSpace: 'pre-wrap', opacity: 0.85 }}>{t.error}</div>}
-                              {!t.passed && !t.error && t.got !== undefined && t.got !== null && (
+                              {!t.passed && !t.error && !t.hidden && (
                                 <div style={{ whiteSpace: 'pre-wrap', opacity: 0.85 }}>Expected {JSON.stringify(t.expected)}, got {JSON.stringify(t.got)}</div>
                               )}
                             </li>

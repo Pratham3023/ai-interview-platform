@@ -402,6 +402,7 @@ class PistonService:
                 first_error = first_error or res
                 detail = err.splitlines()[-1] if err else res.get("verdict", "Error")
                 got_display = None
+                ran = False
             else:
                 try:
                     got = json.loads(got_line)
@@ -410,6 +411,7 @@ class PistonService:
                 passed = _outputs_match(got, expected, compare)
                 detail = ""
                 got_display = got
+                ran = True
 
             results.append({
                 "label": label,
@@ -426,7 +428,7 @@ class PistonService:
                 lines.append(f"{label}: {'Passed' if passed else 'Failed'}")
             elif passed:
                 lines.append(f"{label}: Passed")
-            elif got_display is None:
+            elif not ran:
                 lines.append(f"{label}: Error\n  {detail}")
             else:
                 lines.append(

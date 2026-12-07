@@ -15,6 +15,7 @@ Navigation model:
                     Coding answers submitted individually (real-time execution)
 """
 
+import re
 import math
 import uuid
 import json
@@ -66,9 +67,9 @@ NAVIGABLE_PHASES = {"aptitude_mcq", "role_mcq"} | ({"coding"} if ENABLE_CODING_P
 # Minutes allowed per question, by question style and difficulty.
 # A section's time limit is the sum over its questions, rounded up to a whole minute.
 MINUTES_PER_QUESTION = {
-    "mcq":    {"easy": 1.0,  "medium": 1.5,  "hard": 2.0},
-    "open":   {"easy": 3.0,  "medium": 4.0,  "hard": 5.0},
-    "coding": {"easy": 15.0, "medium": 20.0, "hard": 30.0},
+    "mcq":    {"easy": 0.75, "medium": 1.0,  "hard": 1.5},
+    "open":   {"easy": 2.0,  "medium": 3.0,  "hard": 4.0},
+    "coding": {"easy": 10.0, "medium": 15.0, "hard": 25.0},
 }
 PHASE_STYLE = {"aptitude_mcq": "mcq", "role_mcq": "mcq", "adaptive": "open", "coding": "coding"}
 
@@ -169,23 +170,52 @@ ROLE_CATEGORY_TOPICS = {
 
 # ── Pre-select all questions for a session ─────────────────────────────────────
 
-async def _preselect_questions(db, role_category: str) -> Dict[str, List[str]]:
+def _normalize_question_text(text: str) -> str:
+    """Question text without a "(Company Interview)" prefix, case and spacing, for duplicate checks."""
+    text = re.sub(r"^\(.*?\)\s*", "", text or "")
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+async def _seen_question_texts(db, user_id: Optional[str]) -> set:
+    """Normalized texts of every question this user was asked in earlier interviews."""
+    if not user_id:
+        return set()
+    seen = set()
+    cursor = db.sessions.find({"user_id": user_id}, {"answers.question_text": 1})
+    async for sess in cursor:
+        for ans in sess.get("answers", []):
+            if ans.get("question_text"):
+                seen.add(_normalize_question_text(ans["question_text"]))
+    return seen
+
+
+async def _preselect_questions(db, role_category: str, user_id: Optional[str] = None) -> Dict[str, List[str]]:
     """
     Randomly pick question IDs for all phases up front.
+    - No question appears twice in one interview, even when the bank holds
+      several copies of it (e.g. the same problem under different company tags).
+    - Questions the user saw in earlier interviews are used only when there
+      aren't enough new ones.
     Returns dict: {phase_name: [id, ...]}
     """
+    seen_before = await _seen_question_texts(db, user_id)
+    used_in_session: set = set()
 
     async def pick(query: Dict, count: int) -> List[str]:
-        try:
-            pipeline = [{"$match": query}, {"$sample": {"size": count * 3}}, {"$project": {"_id": 1}}]
-            docs = await db.questions.aggregate(pipeline).to_list(count * 3)
-            ids = [d["_id"] for d in docs]
-        except Exception:
-            cursor = db.questions.find(query, {"_id": 1})
-            docs = await cursor.to_list(count * 10)
-            ids = [d["_id"] for d in docs]
-        random.shuffle(ids)
-        return ids[:count]
+        docs = await db.questions.find(query, {"_id": 1, "question": 1}).to_list(None)
+        random.shuffle(docs)
+        fresh, repeats = [], []
+        texts_here = set()
+        for d in docs:
+            key = _normalize_question_text(d.get("question", ""))
+            if key in used_in_session or key in texts_here:
+                continue
+            texts_here.add(key)
+            (repeats if key in seen_before else fresh).append(d)
+        chosen = (fresh + repeats)[:count]
+        for d in chosen:
+            used_in_session.add(_normalize_question_text(d.get("question", "")))
+        return [d["_id"] for d in chosen]
 
     aptitude_ids = await pick({"type": "aptitude_mcq"}, 15)
     role_mcq_ids = await pick({"type": "role_mcq", "role_category": role_category}, 15)
@@ -195,10 +225,10 @@ async def _preselect_questions(db, role_category: str) -> Dict[str, List[str]]:
         role_mcq_ids += extra
 
     topics = ROLE_CATEGORY_TOPICS.get(role_category, ROLE_CATEGORY_TOPICS["software_engineering"])
-    adaptive_ids = await pick({"type": "technical", "topic": {"$in": topics}}, 10)
+    adaptive_ids = await pick({"type": "technical", "topic": {"$in": topics}}, 5)
     # Fallback for adaptive if not enough questions match the topic
     if len(adaptive_ids) < 5:
-        extra = await pick({"type": "technical"}, 10 - len(adaptive_ids))
+        extra = await pick({"type": "technical"}, 5 - len(adaptive_ids))
         adaptive_ids += extra
 
     if ENABLE_CODING_PHASE:
@@ -225,16 +255,14 @@ async def _pick_coding_questions(pick, role_category: str) -> List[str]:
     wanted = [{"difficulty": "easy"}, {"difficulty": {"$in": ["medium", "hard"]}}]
     for diff_query in wanted:
         for cat in categories:
-            ids = await pick({"type": "coding", "auto_gradable": True, "role_category": cat, **diff_query}, 3)
-            ids = [i for i in ids if i not in chosen]
+            ids = await pick({"type": "coding", "auto_gradable": True, "role_category": cat, **diff_query}, 1)
             if ids:
                 chosen.append(ids[0])
                 break
     for cat in categories:
         if len(chosen) >= 2:
             break
-        ids = await pick({"type": "coding", "auto_gradable": True, "role_category": cat}, 4)
-        chosen += [i for i in ids if i not in chosen][: 2 - len(chosen)]
+        chosen += await pick({"type": "coding", "auto_gradable": True, "role_category": cat}, 2 - len(chosen))
     return chosen[:2]
 
 
@@ -276,7 +304,7 @@ async def start_interview(
     role_category = _role_to_category(data.job_role)
 
     # Pre-select all question IDs
-    selected = await _preselect_questions(db, role_category)
+    selected = await _preselect_questions(db, role_category, current_user["_id"])
     if not selected["aptitude_mcq"]:
         raise HTTPException(status_code=422, detail="Question bank not seeded. Run seed_database.py first.")
 

@@ -15,6 +15,7 @@ Navigation model:
                     Coding answers submitted individually (real-time execution)
 """
 
+import math
 import uuid
 import json
 import random
@@ -35,6 +36,7 @@ from app.schemas import (
     SubmitAnswerRequest, SubmitAnswerResponse,
     QuestionResponse,
     BatchAnswerRequest, BatchAnswerResponse, SingleAnswerPayload,
+    SectionTimeoutRequest,
 )
 from app.config import settings
 
@@ -44,8 +46,8 @@ router = APIRouter(prefix="/api/interview", tags=["interview"])
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
-# Feature toggle: Coding evaluation temporarily paused for improvements (don't delete code)
-ENABLE_CODING_PHASE = False
+# Feature toggle for the coding round (2 auto-graded Python questions)
+ENABLE_CODING_PHASE = True
 
 PHASE_ORDER  = ["aptitude_mcq", "role_mcq", "adaptive"] + (["coding"] if ENABLE_CODING_PHASE else [])
 PHASE_SIZES  = {"aptitude_mcq": 15, "role_mcq": 15, "adaptive": 5, "coding": 2}
@@ -59,6 +61,41 @@ TOTAL_QUESTIONS = 35 if not ENABLE_CODING_PHASE else 37
 
 # Navigable phases — questions delivered upfront; answers collected locally then batch-submitted
 NAVIGABLE_PHASES = {"aptitude_mcq", "role_mcq"} | ({"coding"} if ENABLE_CODING_PHASE else set())
+
+# ── Section timers ─────────────────────────────────────────────────────────────
+# Minutes allowed per question, by question style and difficulty.
+# A section's time limit is the sum over its questions, rounded up to a whole minute.
+MINUTES_PER_QUESTION = {
+    "mcq":    {"easy": 1.0,  "medium": 1.5,  "hard": 2.0},
+    "open":   {"easy": 3.0,  "medium": 4.0,  "hard": 5.0},
+    "coding": {"easy": 15.0, "medium": 20.0, "hard": 30.0},
+}
+PHASE_STYLE = {"aptitude_mcq": "mcq", "role_mcq": "mcq", "adaptive": "open", "coding": "coding"}
+
+
+def _question_minutes(phase: str, difficulty: str) -> float:
+    table = MINUTES_PER_QUESTION[PHASE_STYLE[phase]]
+    return table.get((difficulty or "medium").lower(), table["medium"])
+
+
+async def _compute_section_time_limits(db, selected: Dict[str, List[str]]) -> Dict[str, int]:
+    """
+    Time limit (in seconds) for each section, from its questions' count and difficulty.
+    The adaptive section's difficulty changes as the candidate answers, so it is
+    budgeted at medium difficulty for every question.
+    """
+    limits: Dict[str, int] = {}
+    for phase in PHASE_ORDER:
+        ids = selected.get(phase, [])
+        if not ids:
+            continue
+        if phase == "adaptive":
+            minutes = PHASE_SIZES["adaptive"] * _question_minutes("adaptive", "medium")
+        else:
+            docs = await db.questions.find({"_id": {"$in": ids}}, {"difficulty": 1}).to_list(len(ids))
+            minutes = sum(_question_minutes(phase, d.get("difficulty")) for d in docs)
+        limits[phase] = int(math.ceil(minutes)) * 60
+    return limits
 
 # Map job roles to question category stored in DB
 ROLE_CATEGORY_MAP = {
@@ -116,7 +153,8 @@ def _build_q_response(
         q_in_phase=q_in_phase,
         total_in_phase=total_in_phase,
         overall_progress=overall_progress,
-        test_cases=q.get("test_cases", []),
+        # Hidden test cases never leave the server
+        test_cases=[tc for tc in q.get("test_cases", []) if not tc.get("hidden")],
         starter_code=q.get("starter_code"),
         method_name=q.get("method_name"),
     )
@@ -164,11 +202,7 @@ async def _preselect_questions(db, role_category: str) -> Dict[str, List[str]]:
         adaptive_ids += extra
 
     if ENABLE_CODING_PHASE:
-        coding_ids   = await pick({"type": "coding",    "role_category": role_category},  3)
-        # Coding fallback
-        if len(coding_ids) < 2:
-            extra = await pick({"type": "coding", "role_category": "software_engineering"}, 2 - len(coding_ids))
-            coding_ids += extra
+        coding_ids = await _pick_coding_questions(pick, role_category)
     else:
         coding_ids = []
 
@@ -178,6 +212,30 @@ async def _preselect_questions(db, role_category: str) -> Dict[str, List[str]]:
         "adaptive":     adaptive_ids[:5],
         "coding":       coding_ids[:2] if ENABLE_CODING_PHASE else [],
     }
+
+
+async def _pick_coding_questions(pick, role_category: str) -> List[str]:
+    """
+    Pick 2 auto-gradable coding questions: one easy, then one medium or hard.
+    Falls back to the software engineering pool, then to any difficulty,
+    when the role doesn't have enough gradable questions.
+    """
+    chosen: List[str] = []
+    categories = [role_category] + (["software_engineering"] if role_category != "software_engineering" else [])
+    wanted = [{"difficulty": "easy"}, {"difficulty": {"$in": ["medium", "hard"]}}]
+    for diff_query in wanted:
+        for cat in categories:
+            ids = await pick({"type": "coding", "auto_gradable": True, "role_category": cat, **diff_query}, 3)
+            ids = [i for i in ids if i not in chosen]
+            if ids:
+                chosen.append(ids[0])
+                break
+    for cat in categories:
+        if len(chosen) >= 2:
+            break
+        ids = await pick({"type": "coding", "auto_gradable": True, "role_category": cat}, 4)
+        chosen += [i for i in ids if i not in chosen][: 2 - len(chosen)]
+    return chosen[:2]
 
 
 # ── Fetch all question docs for navigable phases ──────────────────────────────
@@ -258,7 +316,12 @@ async def start_interview(
         "questions_answered":       0,
         "submitted_phases":         [],
     }
+    section_time_limits = await _compute_section_time_limits(db, selected)
+    state["section_time_limits"] = section_time_limits
     await _save_state(redis, session_id, state)
+    await db.sessions.update_one(
+        {"_id": session_id}, {"$set": {"section_time_limits": section_time_limits}}
+    )
 
     # Fetch all navigable questions upfront (Phase 1 + Phase 2 + Coding)
     all_navigable = await _fetch_navigable_questions(db, selected)
@@ -271,6 +334,7 @@ async def start_interview(
         total_questions=TOTAL_QUESTIONS,
         message="Interview started! Navigate freely through MCQs and Coding questions.",
         all_navigable_questions=all_navigable,
+        section_time_limits=section_time_limits,
     )
 
 
@@ -606,10 +670,17 @@ async def _score_coding_single(
 ) -> tuple:
     """Run code via Piston and score (single coding question)."""
     language = data.language or "python"
-    result   = await piston_service.submit_and_wait(
+    q_doc = q_doc or {}
+    # Grade against visible + hidden test cases
+    result = await piston_service.evaluate_test_cases(
         source_code=data.answer_text,
         language=language,
-        stdin="",
+        test_cases=q_doc.get("test_cases", []),
+        method_name=q_doc.get("method_name"),
+        compare=q_doc.get("compare", "exact"),
+        arg_types=q_doc.get("arg_types"),
+        return_type=q_doc.get("return_type"),
+        include_hidden=True,
     )
     coding_score_10 = piston_service.calculate_coding_score(result)
 
@@ -644,6 +715,10 @@ async def _score_coding_single(
         "compile_output": result.get("compile_output", ""),
         "coding_score":  coding_score_10,
         "accepted":      result.get("accepted", False),
+        "tests_passed":  result.get("passed"),
+        "tests_total":   result.get("total"),
+        "hidden_passed": result.get("hidden_passed"),
+        "hidden_total":  result.get("hidden_total"),
     }
     return answer_record, evaluation
 
@@ -688,6 +763,10 @@ async def _get_next_question(
     # Advance to next phase (skip navigable phases — they are handled via /batch-answers)
     current_idx = PHASE_ORDER.index(phase) if phase in PHASE_ORDER else -1
     for next_phase in PHASE_ORDER[current_idx + 1:]:
+        if next_phase == "coding" and phase == "adaptive":
+            # Adaptive is finished: hand over to the coding round. The frontend
+            # already has the coding questions; it switches when it sees phase "coding".
+            return await _start_coding_phase(state, questions, q_answered, db)
         if next_phase in NAVIGABLE_PHASES:
             continue  # navigable phases are submitted via /batch-answers
         state["phase"]       = next_phase
@@ -700,6 +779,71 @@ async def _get_next_question(
                 return _build_q_response(q_doc, next_phase, 1, total_in, q_answered), next_phase
 
     return None, "complete"
+
+
+async def _start_coding_phase(state: Dict, questions: Dict, q_answered: int, db) -> tuple:
+    """Mark the adaptive section done and move the session to the coding round."""
+    if "adaptive" not in state.setdefault("submitted_phases", []):
+        state["submitted_phases"].append("adaptive")
+    state["phase"] = "coding"
+    state["phase_index"] = 0
+    coding_ids = questions.get("coding", [])
+    if coding_ids:
+        q_doc = await db.questions.find_one({"_id": coding_ids[0]})
+        if q_doc:
+            return _build_q_response(q_doc, "coding", 1, PHASE_SIZES["coding"], q_answered), "coding"
+    return None, "complete"
+
+
+# ── Section time-out (adaptive) ─────────────────────────────────────────────────
+
+@router.post("/section-timeout", response_model=SubmitAnswerResponse)
+async def section_timeout(
+    data: SectionTimeoutRequest,
+    db:   AsyncIOMotorDatabase = Depends(get_mongo_db),
+    redis=Depends(get_redis),
+    current_user=Depends(get_current_user),
+):
+    """
+    Called when the adaptive section's timer runs out. Unanswered adaptive
+    questions are skipped and the session moves on to the coding round
+    (or completes when there is no coding round).
+    """
+    session = await db.sessions.find_one({"_id": data.session_id, "user_id": current_user["_id"]})
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    if session["status"] != "active":
+        return SubmitAnswerResponse(
+            evaluation={"status": "completed"}, next_question=None,
+            session_complete=True, message="Session already completed",
+        )
+    state = await _load_state(redis, data.session_id)
+    if not state:
+        raise HTTPException(status_code=400, detail="Session state expired. Please start a new interview.")
+    if data.phase != "adaptive" or state.get("phase") != "adaptive":
+        raise HTTPException(status_code=400, detail="Only the active adaptive section can time out here.")
+
+    next_q, next_phase = (None, "complete")
+    if ENABLE_CODING_PHASE:
+        next_q, next_phase = await _start_coding_phase(
+            state, state["questions"], state["questions_answered"], db
+        )
+    if next_q is None:
+        state["phase"] = "complete"
+        await db.sessions.update_one(
+            {"_id": data.session_id},
+            {"$set": {"status": "completed", "completed_at": datetime.utcnow()}},
+        )
+    await _save_state(redis, data.session_id, state)
+    return SubmitAnswerResponse(
+        evaluation={"status": "time_up"},
+        next_question=next_q,
+        session_complete=next_q is None,
+        message="Time's up for the Technical Deep-Dive.",
+        phase=next_phase,
+        phase_label=PHASE_LABELS.get(next_phase, ""),
+        overall_progress=state["questions_answered"],
+    )
 
 
 # ── Get Session ────────────────────────────────────────────────────────────────

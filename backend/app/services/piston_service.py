@@ -5,9 +5,13 @@ Replaces Judge0 to provide 100% free code execution without API keys.
 Public Endpoint: https://emacs.piston.rs/api/v2/execute
 """
 
+import sys
+import json
+import math
 import httpx
+import asyncio
 import logging
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 
 from app.config import settings
 
@@ -31,6 +35,126 @@ LANGUAGE_MAP: Dict[str, str] = {
     "rust": "rust",
     "73": "rust",      # Judge0 Rust ID
 }
+
+
+# Max wall-clock seconds for one test-case run
+EXEC_TIMEOUT_SECONDS = 5
+
+# Runs the candidate's code, calls their function with the JSON args from stdin,
+# and prints the JSON result. Supports a top-level function or a LeetCode-style
+# `class Solution`. Linked lists and binary trees are passed as Python lists in
+# test cases and converted here.
+_HARNESS_PRELUDE = '''import sys
+import json
+from typing import *
+
+
+class ListNode:
+    def __init__(self, val=0, next=None):
+        self.val = val
+        self.next = next
+
+
+class TreeNode:
+    def __init__(self, val=0, left=None, right=None):
+        self.val = val
+        self.left = left
+        self.right = right
+
+
+def __to_linked_list(values):
+    head = None
+    for v in reversed(values or []):
+        head = ListNode(v, head)
+    return head
+
+
+def __to_tree(values):
+    if not values or values[0] is None:
+        return None
+    root = TreeNode(values[0])
+    queue, i = [root], 1
+    while queue and i < len(values):
+        node = queue.pop(0)
+        if i < len(values) and values[i] is not None:
+            node.left = TreeNode(values[i]); queue.append(node.left)
+        i += 1
+        if i < len(values) and values[i] is not None:
+            node.right = TreeNode(values[i]); queue.append(node.right)
+        i += 1
+    return root
+
+
+def __to_jsonable(value, kind=None):
+    if kind == "linked_list":
+        out = []
+        while value is not None:
+            out.append(value.val)
+            value = value.next
+        return out
+    if hasattr(value, "tolist"):          # numpy arrays / scalars
+        value = value.tolist()
+    if isinstance(value, (list, tuple)):
+        return [__to_jsonable(v) for v in value]
+    return value
+
+'''
+
+_HARNESS_MAIN = '''
+
+if __name__ == "__main__":
+    __args = json.loads(sys.stdin.read() or "[]")
+    __kinds = {arg_types!r}
+    for __i, __k in enumerate(__kinds):
+        if __i < len(__args):
+            if __k == "linked_list":
+                __args[__i] = __to_linked_list(__args[__i])
+            elif __k == "tree":
+                __args[__i] = __to_tree(__args[__i])
+    if "Solution" in globals():
+        __fn = getattr(Solution(), {method!r})
+    elif {method!r} in globals():
+        __fn = globals()[{method!r}]
+    else:
+        print("Function '{method}' was not found. Keep the function name from the starter code.", file=sys.stderr)
+        sys.exit(1)
+    __result = __fn(*__args)
+    print()
+    print(json.dumps(__to_jsonable(__result, {return_type!r})))
+'''
+
+
+def _build_python_harness(source_code: str, method_name: str, arg_types, return_type) -> str:
+    return (
+        _HARNESS_PRELUDE
+        + source_code
+        + _HARNESS_MAIN.format(method=method_name, arg_types=list(arg_types), return_type=return_type)
+    )
+
+
+def _floats_match(a, b, tol: float = 1e-6) -> bool:
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(_floats_match(x, y, tol) for x, y in zip(a, b))
+    if isinstance(a, bool) or isinstance(b, bool):
+        return a == b
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return math.isclose(a, b, rel_tol=tol, abs_tol=tol)
+    return a == b
+
+
+def _outputs_match(got, expected, compare: str = "exact") -> bool:
+    """Compare a candidate's output with the expected output."""
+    if compare == "float":
+        return _floats_match(got, expected)
+    if compare == "sorted":
+        if isinstance(got, list) and isinstance(expected, list):
+            try:
+                return sorted(got) == sorted(expected)
+            except TypeError:
+                return False
+        return got == expected
+    return got == expected
+
 
 
 class PistonService:
@@ -82,7 +206,6 @@ class PistonService:
             }
 
         if piston_lang == 'python':
-            import asyncio
             import tempfile
             import os
             
@@ -92,13 +215,31 @@ class PistonService:
                 
             try:
                 proc = await asyncio.create_subprocess_exec(
-                    'python', temp_filename,
+                    sys.executable, temp_filename,
                     stdin=asyncio.subprocess.PIPE,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE
                 )
                 input_data = stdin.encode() if stdin else None
-                stdout_bytes, stderr_bytes = await proc.communicate(input=input_data)
+                try:
+                    stdout_bytes, stderr_bytes = await asyncio.wait_for(
+                        proc.communicate(input=input_data), timeout=EXEC_TIMEOUT_SECONDS
+                    )
+                except asyncio.TimeoutError:
+                    proc.kill()
+                    await proc.wait()
+                    return {
+                        "status_id": 5,
+                        "status": "Time Limit Exceeded",
+                        "verdict": "Time Limit Exceeded",
+                        "stdout": "",
+                        "stderr": f"Time limit exceeded ({EXEC_TIMEOUT_SECONDS}s). Check for infinite loops.",
+                        "compile_output": "",
+                        "time": None,
+                        "memory": None,
+                        "language_id": language,
+                        "accepted": False,
+                    }
                 stdout = stdout_bytes.decode('utf-8')
                 stderr = stderr_bytes.decode('utf-8')
                 
@@ -119,19 +260,12 @@ class PistonService:
                 if os.path.exists(temp_filename):
                     os.remove(temp_filename)
         
-        # Fallback for other languages
-        return {
-            "status_id": 3,
-            "status": "Accepted",
-            "verdict": "Accepted",
-            "stdout": "Code executed successfully (Mocked output).",
-            "stderr": "",
-            "compile_output": "",
-            "time": "0.01",
-            "memory": "1024",
-            "language_id": language,
-            "accepted": True,
-        }
+        # Other languages are not executed yet. Never report them as Accepted.
+        result = self._error_result(
+            f"{piston_lang} is not supported yet. Please write your solution in Python."
+        )
+        result["language_id"] = language
+        return result
 
     def _parse_result(self, raw: Dict[str, Any], language: str) -> Dict[str, Any]:
         """
@@ -186,98 +320,138 @@ class PistonService:
             "accepted": False,
         }
 
-    async def evaluate_test_cases(self, source_code: str, language: str, test_cases: List[Dict], method_name: str = None) -> Dict[str, Any]:
+    # ── Test-case grading ──────────────────────────────────────────────────────
+
+    async def evaluate_test_cases(
+        self,
+        source_code: str,
+        language: str,
+        test_cases: List[Dict],
+        method_name: Optional[str] = None,
+        compare: str = "exact",
+        arg_types: Optional[List[Optional[str]]] = None,
+        return_type: Optional[str] = None,
+        include_hidden: bool = True,
+    ) -> Dict[str, Any]:
         """
-        Run code against all test cases. Return a combined result dictionary.
+        Run the candidate's function against each test case and grade the output.
+
+        Test case shape: {"input_args": [...], "expected_output": ..., "hidden": bool}
+        - Visible cases are shown to the candidate (input, expected, actual output).
+        - Hidden cases are only reported as passed/failed, never their data.
+        - include_hidden=False is the "Run code" mode: visible cases only.
+        Score = passed / total * 10.
         """
-        if not test_cases:
+        if not test_cases or not method_name:
+            # Nothing to grade against: just check that the code runs.
             return await self.submit_and_wait(source_code, language, "")
-            
-        import json
-        piston_lang = self._resolve_language(language)
-        
-        wrapper_code = source_code
-        if method_name and piston_lang == 'python':
-            wrapper_code = f"""import sys
-import json
-from typing import *
 
-{source_code}
-
-if __name__ == '__main__':
-    try:
-        solution = Solution()
-        input_args = json.loads(sys.stdin.read())
-        result = getattr(solution, "{method_name}")(*input_args)
-        print(json.dumps(result))
-    except Exception as e:
-        print("ERROR: " + str(e), file=sys.stderr)
-        sys.exit(1)
-"""
-            
-        passed_count = 0
-        total_count = len(test_cases)
-        combined_stdout = []
-        first_error = None
-        
-        for i, tc in enumerate(test_cases):
-            if "input_args" in tc:
-                stdin_data = json.dumps(tc["input_args"])
-            else:
-                stdin_data = tc.get("input", "")
-                
-            res = await self.submit_and_wait(
-                source_code=wrapper_code,
-                language=language,
-                stdin=stdin_data
+        if self._resolve_language(language) != "python":
+            return self._error_result(
+                "Only Python is supported for graded coding questions right now."
             )
-            if res["verdict"] not in ["Accepted", "Finished"]:
-                first_error = res
-                err_msg = res.get('stderr') or res.get('compile_output') or "Unknown error"
-                combined_stdout.append(f"Test Case {i+1} Error:\n{err_msg.strip()}")
-                break
-            
-            out = res.get("stdout", "").strip()
+
+        cases = [tc for tc in test_cases if include_hidden or not tc.get("hidden")]
+        harness = _build_python_harness(source_code, method_name, arg_types or [], return_type)
+
+        results: List[Dict[str, Any]] = []
+        lines: List[str] = []
+        visible_no = hidden_no = 0
+        first_error: Optional[Dict[str, Any]] = None
+        timed_out = False
+
+        for tc in cases:
+            hidden = bool(tc.get("hidden"))
+            if hidden:
+                hidden_no += 1
+                label = f"Hidden test {hidden_no}"
+            else:
+                visible_no += 1
+                label = f"Test case {visible_no}"
+
+            if timed_out:
+                # One time-out is enough: don't make the candidate wait 5s per test.
+                res = {"accepted": False, "verdict": "Time Limit Exceeded",
+                       "stderr": "Skipped after an earlier test hit the time limit."}
+            else:
+                res = await self.submit_and_wait(
+                    source_code=harness,
+                    language="python",
+                    stdin=json.dumps(tc.get("input_args", [])),
+                )
+                timed_out = res.get("verdict") == "Time Limit Exceeded"
             expected = tc.get("expected_output")
-            
-            if "input_args" in tc:
+            got_raw = (res.get("stdout") or "").strip().splitlines()
+            got_line = got_raw[-1] if got_raw else ""
+
+            if not res.get("accepted"):
+                passed = False
+                err = (res.get("stderr") or res.get("verdict") or "Error").strip()
+                first_error = first_error or res
+                detail = err.splitlines()[-1] if err else res.get("verdict", "Error")
+                got_display = None
+            else:
                 try:
-                    out_val = json.loads(out)
+                    got = json.loads(got_line)
                 except Exception:
-                    out_val = out
+                    got = got_line
+                passed = _outputs_match(got, expected, compare)
+                detail = ""
+                got_display = got
+
+            results.append({
+                "label": label,
+                "hidden": hidden,
+                "passed": passed,
+                # Never expose hidden inputs/expected outputs to the candidate
+                "input": None if hidden else tc.get("input_args"),
+                "expected": None if hidden else expected,
+                "got": None if hidden else got_display,
+                "error": None if hidden else (detail or None),
+            })
+
+            if hidden:
+                lines.append(f"{label}: {'Passed' if passed else 'Failed'}")
+            elif passed:
+                lines.append(f"{label}: Passed")
+            elif got_display is None:
+                lines.append(f"{label}: Error\n  {detail}")
             else:
-                out_val = out
-                if isinstance(expected, str):
-                    expected = expected.strip()
-                    
-            if out_val == expected:
-                passed_count += 1
-                combined_stdout.append(f"Test Case {i+1}: Passed")
-            else:
-                expected_str = json.dumps(expected) if "input_args" in tc else expected
-                combined_stdout.append(f"Test Case {i+1}: Failed\n  Expected: {expected_str}\n  Got: {out}")
-        
-        if first_error:
-            return {
-                "verdict": first_error["verdict"],
-                "status": first_error["status"],
-                "stdout": "\n\n".join(combined_stdout),
-                "stderr": first_error.get("stderr", ""),
-                "compile_output": first_error.get("compile_output", ""),
-                "accepted": False,
-                "score": 0.0 if first_error["verdict"] == "Compilation Error" else 2.0
-            }
-        
-        score = round((passed_count / total_count) * 10, 1) if total_count > 0 else 10.0
-        accepted = passed_count == total_count
+                lines.append(
+                    f"{label}: Failed\n  Input: {json.dumps(tc.get('input_args'))}"
+                    f"\n  Expected: {json.dumps(expected)}\n  Got: {json.dumps(got_display)}"
+                )
+
+        total = len(results)
+        passed_count = sum(r["passed"] for r in results)
+        hidden_total = sum(r["hidden"] for r in results)
+        hidden_passed = sum(r["passed"] for r in results if r["hidden"])
+        accepted = total > 0 and passed_count == total
+
+        if accepted:
+            verdict = "Accepted"
+        elif first_error and passed_count == 0:
+            verdict = first_error.get("verdict", "Runtime Error")
+        else:
+            verdict = "Wrong Answer"
+
+        summary = f"Passed {passed_count} of {total} tests"
+        if hidden_total:
+            summary += f" ({hidden_passed} of {hidden_total} hidden)"
+
         return {
-            "verdict": "Accepted" if accepted else "Wrong Answer",
-            "status": "Accepted" if accepted else "Wrong Answer",
-            "stdout": "\n\n".join(combined_stdout),
+            "verdict": verdict,
+            "status": verdict,
+            "stdout": summary + "\n\n" + "\n".join(lines),
             "stderr": "",
             "compile_output": "",
             "accepted": accepted,
-            "score": score
+            "score": round(passed_count / total * 10, 1) if total else 0.0,
+            "passed": passed_count,
+            "total": total,
+            "hidden_passed": hidden_passed,
+            "hidden_total": hidden_total,
+            "test_results": results,
         }
 
     def calculate_coding_score(self, result: Dict[str, Any]) -> float:

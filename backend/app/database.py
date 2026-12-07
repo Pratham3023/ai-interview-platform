@@ -101,9 +101,6 @@ class PersistentDatabase:
 async def _seed_questions_if_needed(db):
     """Seed initial interview questions if the questions collection is empty."""
     try:
-        count = await db.questions.count_documents({})
-        if count > 0:
-            return
         questions_path = Path(__file__).resolve().parent.parent / "data" / "questions.json"
         if not questions_path.exists():
             logger.warning("questions.json not found at %s", questions_path)
@@ -111,6 +108,18 @@ async def _seed_questions_if_needed(db):
 
         with open(questions_path, "r", encoding="utf-8") as f:
             questions = json.load(f)
+
+        count = await db.questions.count_documents({})
+        if count > 0:
+            # Already seeded: keep coding questions in sync with questions.json so
+            # updated difficulties and test cases reach existing databases.
+            synced = 0
+            for q in questions:
+                if q.get("type") == "coding" and "_id" in q:
+                    await db.questions.replace_one({"_id": q["_id"]}, q, upsert=True)
+                    synced += 1
+            logger.info("Synced %d coding questions from questions.json.", synced)
+            return
 
         for q in questions:
             if "_id" not in q:

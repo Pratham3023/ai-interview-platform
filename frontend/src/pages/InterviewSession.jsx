@@ -8,11 +8,12 @@ import { interviewAPI, codingAPI, scoringAPI } from '../services/api'
 import Editor from '@monaco-editor/react'
 import toast from 'react-hot-toast'
 import AudioWaveform from '../components/AudioWaveform'
+import SectionTimer, { useSectionTimer, clearSectionTimers } from '../components/SectionTimer'
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
-// Feature toggle: Coding evaluation temporarily paused for improvements (code preserved)
-const ENABLE_CODING_PHASE = false
+// Feature toggle for the coding round (2 auto-graded Python questions)
+const ENABLE_CODING_PHASE = true
 
 const DIFFICULTY_COLOR = { easy: 'var(--success)', medium: 'var(--warning)', hard: 'var(--danger)' }
 const TYPE_BADGE = {
@@ -27,13 +28,17 @@ const PHASE_META = {
   coding:       { label: 'Coding' },
   adaptive:     { label: 'Follow-ups' },
 }
+const SECTION_LABEL = {
+  aptitude_mcq: 'General Aptitude',
+  role_mcq:     'Role Knowledge',
+  adaptive:     'Technical Deep-Dive',
+  coding:       'Coding Challenge',
+}
 
+// Coding questions are graded by running Python test cases on the server,
+// so Python is the only language offered for now.
 const LANGUAGE_IDS = [
   { id: 71, name: 'Python',     lang: 'python'     },
-  { id: 62, name: 'Java',       lang: 'java'       },
-  { id: 54, name: 'C++',        lang: 'cpp'        },
-  { id: 50, name: 'C',          lang: 'c'          },
-  { id: 63, name: 'JavaScript', lang: 'javascript' },
 ]
 
 function getLangName(langId) {
@@ -64,6 +69,7 @@ export default function InterviewSession() {
   const [currentQ, setCurrentQ]           = useState(routeState?.firstQuestion || null)
   const [sessionPhase, setSessionPhase]   = useState('aptitude_mcq')
   const [paletteOpen, setPaletteOpen]     = useState(true)
+  const [sectionTimeLimits, setSectionTimeLimits] = useState(routeState?.sectionTimeLimits || {})
 
   // Local answer state keyed by question_id
   const [localAnswers, setLocalAnswers]   = useState({})
@@ -103,6 +109,7 @@ export default function InterviewSession() {
     if ((!navigableQuestions || navigableQuestions.length === 0) && sessionId) {
       interviewAPI.getSession(sessionId)
         .then(data => {
+          if (data?.section_time_limits) setSectionTimeLimits(data.section_time_limits)
           if (data?.all_navigable_questions && data.all_navigable_questions.length > 0) {
             setNavigableQuestions(data.all_navigable_questions)
             if (!currentQ) {
@@ -207,9 +214,77 @@ export default function InterviewSession() {
     }
   }
 
+  // ── Section transitions ───────────────────────────────────────────────────────
+
+  const finishInterview = (msg = 'Interview complete! Computing scores...') => {
+    clearSectionTimers(sessionId)
+    toast.success(msg)
+    scoringAPI.compute(sessionId).catch(e => console.warn('Pre-compute notice:', e))
+    navigate(`/results/${sessionId}`)
+  }
+
+  const enterCodingSection = (msg) => {
+    setSessionPhase('coding')
+    setPaletteOpen(true)
+    setAnswer('')
+    const firstCQ = navigableQuestions.find(q => q.phase === 'coding')
+    if (firstCQ) { setCurrentQ(firstCQ); setCode(firstCQ.starter_code || '# Write your solution here\n'); setCodeResult(null); setLangId(71) }
+    toast.success(msg)
+  }
+
+  // Aptitude → Role Knowledge happens on the client; both MCQ sections are submitted together.
+  const goToRoleSection = (timedOut = false) => {
+    saveCurrentAnswerLocally()
+    const firstRole = navigableQuestions.find(q => q.phase === 'role_mcq')
+    setSessionPhase('role_mcq')
+    if (firstRole) {
+      const saved = localAnswers[firstRole.id]
+      setSelectedOption(saved?.selectedOption || '')
+      setCurrentQ(firstRole)
+    }
+    toast.success(timedOut ? "Time's up for General Aptitude. Now: Role Knowledge" : 'Now: Role Knowledge')
+  }
+
+  // Adaptive section ran out of time: keep a typed answer, skip the rest.
+  const handleAdaptiveTimeout = async () => {
+    if (isListening) { recognitionRef.current?.stop(); setIsListening(false) }
+    setSubmitting(true)
+    setThinkingMsg("Time's up. Saving your answer...")
+    try {
+      if (answer.trim() && adaptiveQ) {
+        const resp = await interviewAPI.submitAnswer({
+          session_id: sessionId, question_id: adaptiveQ.id,
+          answer_text: answer, selected_option: null, language: 'python',
+        })
+        if (resp.session_complete) return finishInterview("Time's up! Computing scores...")
+        if (resp.next_question?.phase === 'coding') return enterCodingSection("Time's up for the Deep-Dive. Now: Coding Challenge")
+      }
+      const resp = await interviewAPI.sectionTimeout({ session_id: sessionId, phase: 'adaptive' })
+      if (resp.session_complete || !resp.next_question) return finishInterview("Time's up! Computing scores...")
+      enterCodingSection("Time's up for the Deep-Dive. Now: Coding Challenge")
+    } catch (err) {
+      if (err.message && err.message.toLowerCase().includes('already completed')) return finishInterview()
+      toast.error(err.message || 'Failed to end the section')
+    } finally {
+      setThinkingMsg('')
+      setSubmitting(false)
+    }
+  }
+
+  const handleSectionExpire = () => {
+    if (submitting) return
+    if (sessionPhase === 'aptitude_mcq') goToRoleSection(true)
+    else if (sessionPhase === 'role_mcq') handleBatchSubmit('all_mcqs', true)
+    else if (sessionPhase === 'adaptive') handleAdaptiveTimeout()
+    else if (sessionPhase === 'coding') handleBatchSubmit('coding', true)
+  }
+
+  const sectionLimit = sectionTimeLimits[sessionPhase] || 0
+  const timeRemaining = useSectionTimer(sessionId, sessionPhase, sectionLimit, handleSectionExpire)
+
   // ── Batch submit ──────────────────────────────────────────────────────────────
 
-  const handleBatchSubmit = async (phase) => {
+  const handleBatchSubmit = async (phase, timedOut = false) => {
     saveCurrentAnswerLocally()
 
     const getPhaseAnswers = (p) => {
@@ -227,7 +302,10 @@ export default function InterviewSession() {
     }
 
     setSubmitting(true)
-    const msgs = ['Submitting answers...', 'Evaluating...', 'Loading next phase...']
+    if (timedOut) toast(`Time's up for ${SECTION_LABEL[sessionPhase] || 'this section'}. Submitting your answers.`)
+    const msgs = phase === 'coding'
+      ? ['Submitting code...', 'Running hidden tests...', 'Scoring...']
+      : ['Submitting answers...', 'Evaluating...', 'Loading next phase...']
     let mi = 0
     setThinkingMsg(msgs[0])
     const iv = setInterval(() => { mi = (mi + 1) % msgs.length; setThinkingMsg(msgs[mi]) }, 2000)
@@ -243,9 +321,7 @@ export default function InterviewSession() {
       clearInterval(iv)
 
       if (resp.session_complete) {
-        toast.success('Interview complete! Computing scores...')
-        scoringAPI.compute(sessionId).catch(e => console.warn('Pre-compute notice:', e))
-        navigate(`/results/${sessionId}`)
+        finishInterview()
         return
       }
 
@@ -262,11 +338,7 @@ export default function InterviewSession() {
         }
         toast.success('MCQs submitted! Now: Technical Deep-Dive')
       } else if (np === 'coding' && ENABLE_CODING_PHASE) {
-        setSessionPhase('coding')
-        setPaletteOpen(true)
-        const firstCQ = navigableQuestions.find(q => q.phase === 'coding')
-        if (firstCQ) { setCurrentQ(firstCQ); setCode(firstCQ.starter_code || '# Write your solution here\n'); setCodeResult(null); setLangId(71) }
-        toast.success('Adaptive done! Now: Coding Challenge')
+        enterCodingSection('Now: Coding Challenge')
       } else {
         toast.success(resp.message || 'Phase submitted!')
       }
@@ -304,20 +376,14 @@ export default function InterviewSession() {
       clearInterval(iv)
 
       if (resp.session_complete) {
-        toast.success('Interview complete! Computing scores...')
-        scoringAPI.compute(sessionId).catch(e => console.warn('Pre-compute notice:', e))
-        navigate(`/results/${sessionId}`)
+        finishInterview()
         return
       }
 
       if (resp.next_question) {
         const nq = resp.next_question
         if (nq.phase === 'coding' && ENABLE_CODING_PHASE) {
-          setSessionPhase('coding')
-          setPaletteOpen(true)
-          const firstCQ = navigableQuestions.find(q => q.phase === 'coding')
-          if (firstCQ) { setCurrentQ(firstCQ); setCode(firstCQ.starter_code || '# Write your solution here\n'); setCodeResult(null); setLangId(71) }
-          toast.success('Deep-Dive done! Now: Coding Challenge')
+          enterCodingSection('Deep-Dive done! Now: Coding Challenge')
         } else if (nq.phase !== 'coding') {
           setAdaptiveQ(nq)
           setAdaptiveIdx(p => p + 1)
@@ -326,9 +392,7 @@ export default function InterviewSession() {
           if (resp.message) toast.success(resp.message)
         } else {
           // Coding paused: complete interview session
-          toast.success('Interview complete! Computing scores...')
-          scoringAPI.compute(sessionId).catch(e => console.warn('Pre-compute notice:', e))
-          navigate(`/results/${sessionId}`)
+          finishInterview()
           return
         }
       }
@@ -380,11 +444,13 @@ export default function InterviewSession() {
     { phase: 'aptitude_mcq', questions: navigableQuestions.filter(q => q.phase === 'aptitude_mcq') },
     { phase: 'role_mcq',     questions: navigableQuestions.filter(q => q.phase === 'role_mcq') },
     ...(ENABLE_CODING_PHASE ? [{ phase: 'coding', questions: navigableQuestions.filter(q => q.phase === 'coding') }] : []),
-  ].filter(g => g.questions.length > 0)
+  ].filter(g => g.questions.length > 0 && g.phase === sessionPhase)
 
   const unansweredMcqs = navigableQuestions.filter(
-    q => (q.phase === 'aptitude_mcq' || q.phase === 'role_mcq') && !answeredIds.has(q.id)
+    q => q.phase === sessionPhase && !answeredIds.has(q.id)
   ).length
+  const sectionQuestions = navigableQuestions.filter(q => q.phase === sessionPhase)
+  const sectionAnswered  = sectionQuestions.filter(q => answeredIds.has(q.id)).length
 
   const difficultyBadge = (d) =>
     d === 'easy' ? 'badge-success' : d === 'hard' ? 'badge-error' : 'badge-warning'
@@ -422,11 +488,11 @@ export default function InterviewSession() {
                   </button>
                 </div>
                 <div className="text-secondary tabular" style={{ fontSize: '0.92rem', marginBottom: 8 }}>
-                  {answeredIds.size} of {totalNavigable} answered
+                  {sectionAnswered} of {sectionQuestions.length} answered
                 </div>
                 <div className="progress-bar">
                   <div className="progress-fill" style={{
-                    width: `${totalNavigable ? Math.round((answeredIds.size / totalNavigable) * 100) : 0}%`,
+                    width: `${sectionQuestions.length ? Math.round((sectionAnswered / sectionQuestions.length) * 100) : 0}%`,
                     transition: 'width 0.3s ease',
                   }} />
                 </div>
@@ -466,7 +532,11 @@ export default function InterviewSession() {
               </div>
 
               <div style={{ borderTop: '1px solid var(--rule)', padding: 16 }}>
-                {sessionPhase !== 'coding' ? (
+                {sessionPhase === 'aptitude_mcq' ? (
+                  <button onClick={() => goToRoleSection()} disabled={submitting} className="btn btn-primary btn-full">
+                    Continue to role questions
+                  </button>
+                ) : sessionPhase !== 'coding' ? (
                   <button onClick={() => handleBatchSubmit('all_mcqs')} disabled={submitting} className="btn btn-primary btn-full">
                     {submitting ? <><span className="spinner" /> {thinkingMsg || 'Submitting…'}</> : 'Submit answers'}
                   </button>
@@ -494,6 +564,7 @@ export default function InterviewSession() {
           </span>
 
           <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 14 }}>
+            <SectionTimer remaining={timeRemaining} limitSeconds={sectionLimit} label={SECTION_LABEL[sessionPhase] || 'Section'} />
             <span className="text-secondary tabular" style={{ fontSize: '0.9rem', whiteSpace: 'nowrap' }}>
               {progressPercent}% done
             </span>
@@ -523,7 +594,10 @@ export default function InterviewSession() {
 
                   {currentQ.test_cases && currentQ.test_cases.length > 0 && (
                     <div>
-                      <h3 style={{ fontSize: '0.95rem', marginBottom: 10 }}>Test cases</h3>
+                      <h3 style={{ fontSize: '0.95rem', marginBottom: 4 }}>Sample test cases</h3>
+                      <p className="text-muted" style={{ fontSize: '0.85rem', marginBottom: 10 }}>
+                        Your final score also uses hidden test cases that check edge cases.
+                      </p>
                       <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
                         {currentQ.test_cases.map((_, idx) => (
                           <button key={idx} onClick={() => setActiveTestCase(idx)}
@@ -568,17 +642,30 @@ export default function InterviewSession() {
                     <div className={`callout ${codeResult.status?.includes('Accepted') ? 'callout-success' : 'callout-error'}`}
                       style={{ marginBottom: 14, fontFamily: 'var(--font-mono)', fontSize: 13, flexDirection: 'column' }}>
                       <strong style={{ color: 'inherit' }}>{codeResult.status}</strong>
-                      {codeResult.stdout && <div style={{ color: 'var(--ink)', whiteSpace: 'pre-wrap' }}>{codeResult.stdout}</div>}
+                      {codeResult.message && <div style={{ color: 'var(--ink)' }}>{codeResult.message}</div>}
+                      {codeResult.test_results?.length > 0 ? (
+                        <ul style={{ listStyle: 'none', padding: 0, margin: '6px 0 0', display: 'flex', flexDirection: 'column', gap: 6, color: 'var(--ink)' }}>
+                          {codeResult.test_results.map(t => (
+                            <li key={t.label}>
+                              <span style={{ color: t.passed ? 'var(--success)' : 'var(--danger)' }}>{t.passed ? '✓' : '✗'}</span> {t.label}
+                              {!t.passed && t.error && <div style={{ whiteSpace: 'pre-wrap', opacity: 0.85 }}>{t.error}</div>}
+                              {!t.passed && !t.error && t.got !== undefined && t.got !== null && (
+                                <div style={{ whiteSpace: 'pre-wrap', opacity: 0.85 }}>Expected {JSON.stringify(t.expected)}, got {JSON.stringify(t.got)}</div>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : codeResult.stdout && <div style={{ color: 'var(--ink)', whiteSpace: 'pre-wrap' }}>{codeResult.stdout}</div>}
                       {codeResult.stderr && <div style={{ whiteSpace: 'pre-wrap' }}>{codeResult.stderr}</div>}
                     </div>
                   )}
 
                   <div style={{ display: 'flex', gap: 10 }}>
-                    <button onClick={handleRunCode} disabled={runningCode} className="btn btn-secondary" style={{ flex: 1 }}>
-                      {runningCode ? <><span className="spinner" /> Running…</> : <><Code size={15} /> Run code</>}
+                    <button onClick={handleRunCode} disabled={runningCode} className="btn btn-secondary" style={{ flex: 1 }} title="Runs the sample test cases shown on the left">
+                      {runningCode ? <><span className="spinner" /> Running…</> : <><Code size={15} /> Run sample tests</>}
                     </button>
                     <button onClick={() => handleBatchSubmit('coding')} disabled={submitting} className="btn btn-primary" style={{ flex: 1 }}>
-                      {submitting ? <><span className="spinner" /> Submitting…</> : 'Submit code'}
+                      {submitting ? <><span className="spinner" /> {thinkingMsg || 'Submitting…'}</> : 'Submit code and finish'}
                     </button>
                   </div>
                 </div>
@@ -586,7 +673,7 @@ export default function InterviewSession() {
 
             ) : isMcq ? (
               (() => {
-                const allNavMcqs = navigableQuestions.filter(q => q.phase === 'aptitude_mcq' || q.phase === 'role_mcq')
+                const allNavMcqs = navigableQuestions.filter(q => q.phase === sessionPhase)
                 const ci = allNavMcqs.findIndex(q => q.id === currentQ.id)
                 const prevQ = ci > 0 ? allNavMcqs[ci - 1] : null
                 const nextQ = ci < allNavMcqs.length - 1 ? allNavMcqs[ci + 1] : null
@@ -636,9 +723,15 @@ export default function InterviewSession() {
                         {unansweredMcqs > 0 && (
                           <span className="text-secondary" style={{ fontSize: '0.9rem' }}>{unansweredMcqs} left unanswered</span>
                         )}
-                        <button onClick={() => handleBatchSubmit('all_mcqs')} disabled={submitting} className="btn btn-primary">
-                          {submitting ? <><span className="spinner" /> {thinkingMsg || 'Submitting…'}</> : 'Submit answers'}
-                        </button>
+                        {sessionPhase === 'aptitude_mcq' ? (
+                          <button onClick={() => goToRoleSection()} disabled={submitting} className="btn btn-primary">
+                            Continue to role questions <ChevronRight size={16} />
+                          </button>
+                        ) : (
+                          <button onClick={() => handleBatchSubmit('all_mcqs')} disabled={submitting} className="btn btn-primary">
+                            {submitting ? <><span className="spinner" /> {thinkingMsg || 'Submitting…'}</> : 'Submit answers'}
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>

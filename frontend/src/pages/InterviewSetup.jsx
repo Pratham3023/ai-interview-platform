@@ -38,7 +38,11 @@ export default function InterviewSetup() {
       toast.success('Interview started')
       navigate(`/interview/${data.session_id}`, {
         replace: true,
-        state: { firstQuestion: data.first_question, allNavigableQuestions: data.all_navigable_questions },
+        state: {
+          firstQuestion: data.first_question,
+          allNavigableQuestions: data.all_navigable_questions,
+          sectionTimeLimits: data.section_time_limits || {},
+        },
       })
     } catch (err) {
       toast.error(err.message || 'Couldn’t start the interview. Try again.')

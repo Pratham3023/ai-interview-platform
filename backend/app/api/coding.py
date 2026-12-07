@@ -4,7 +4,6 @@ Handles Judge0 code submission and result retrieval.
 """
 
 from fastapi import APIRouter, Depends, HTTPException
-from datetime import datetime
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.database import get_mongo_db
@@ -22,8 +21,8 @@ async def submit_code(
     current_user=Depends(get_current_user),
 ):
     """
-    Submit code for Judge0 execution.
-    Updates the session's coding answer record.
+    Run code against the question's visible (sample) test cases.
+    Nothing is scored here; the final grade uses visible + hidden tests on submit.
     """
     # Validate session ownership
     session = await db.sessions.find_one(
@@ -35,37 +34,22 @@ async def submit_code(
     # Get language name from ID if numeric, else use as-is
     language = str(data.language_id)
 
-    q_doc = await db.questions.find_one({"_id": data.question_id})
-    test_cases = q_doc.get("test_cases", []) if q_doc else []
+    q_doc = await db.questions.find_one({"_id": data.question_id}) or {}
 
-    # Execute against test cases via Piston API (never on this server)
+    # "Run code" checks the visible test cases only. Hidden test cases are used
+    # when the candidate submits the coding round (see interview batch-answers).
     result = await piston_service.evaluate_test_cases(
         source_code=data.code,
         language=language,
-        test_cases=test_cases,
-        method_name=q_doc.get("method_name") if q_doc else None,
+        test_cases=q_doc.get("test_cases", []),
+        method_name=q_doc.get("method_name"),
+        compare=q_doc.get("compare", "exact"),
+        arg_types=q_doc.get("arg_types"),
+        return_type=q_doc.get("return_type"),
+        include_hidden=False,
     )
 
     coding_score = piston_service.calculate_coding_score(result)
-
-    # Update session answer record with code result
-    await db.sessions.update_one(
-        {"_id": data.session_id, "answers.question_id": data.question_id},
-        {
-            "$set": {
-                "answers.$.code_submission": data.code,
-                "answers.$.code_language": language,
-                "answers.$.piston_result": result,
-                "answers.$.coding_score": coding_score,
-            }
-        },
-    )
-
-    # Also push coding score to session level
-    await db.sessions.update_one(
-        {"_id": data.session_id},
-        {"$push": {"coding_scores_list": coding_score}},
-    )
 
     return CodeSubmitResponse(
         status=result["verdict"],
@@ -75,7 +59,13 @@ async def submit_code(
         time=result.get("time"),
         memory=result.get("memory"),
         coding_score=coding_score,
-        message=f"Code {'executed successfully' if result['accepted'] else 'had errors'}. Score: {coding_score}/10",
+        test_results=result.get("test_results", []),
+        message=(
+            f"Passed {result.get('passed', 0)} of {result.get('total', 0)} sample tests. "
+            "Hidden tests run when you submit."
+            if "total" in result else
+            f"Code {'executed successfully' if result.get('accepted') else 'had errors'}."
+        ),
     )
 
 

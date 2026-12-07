@@ -206,66 +206,78 @@ class PistonService:
             }
 
         if piston_lang == 'python':
-            import tempfile
-            import os
-            
-            with tempfile.NamedTemporaryFile(mode='w', suffix='.py', delete=False) as f:
-                f.write(source_code)
-                temp_filename = f.name
-                
-            try:
-                proc = await asyncio.create_subprocess_exec(
-                    sys.executable, temp_filename,
-                    stdin=asyncio.subprocess.PIPE,
-                    stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.PIPE
-                )
-                input_data = stdin.encode() if stdin else None
-                try:
-                    stdout_bytes, stderr_bytes = await asyncio.wait_for(
-                        proc.communicate(input=input_data), timeout=EXEC_TIMEOUT_SECONDS
-                    )
-                except asyncio.TimeoutError:
-                    proc.kill()
-                    await proc.wait()
-                    return {
-                        "status_id": 5,
-                        "status": "Time Limit Exceeded",
-                        "verdict": "Time Limit Exceeded",
-                        "stdout": "",
-                        "stderr": f"Time limit exceeded ({EXEC_TIMEOUT_SECONDS}s). Check for infinite loops.",
-                        "compile_output": "",
-                        "time": None,
-                        "memory": None,
-                        "language_id": language,
-                        "accepted": False,
-                    }
-                stdout = stdout_bytes.decode('utf-8')
-                stderr = stderr_bytes.decode('utf-8')
-                
-                accepted = proc.returncode == 0
-                return {
-                    "status_id": 3 if accepted else 7,
-                    "status": "Accepted" if accepted else "Runtime Error",
-                    "verdict": "Accepted" if accepted else "Runtime Error",
-                    "stdout": stdout if stdout else "Code executed successfully (No output).",
-                    "stderr": stderr,
-                    "compile_output": "",
-                    "time": "0.01",
-                    "memory": "1024",
-                    "language_id": language,
-                    "accepted": accepted,
-                }
-            finally:
-                if os.path.exists(temp_filename):
-                    os.remove(temp_filename)
-        
+            # Run in a worker thread with subprocess.run instead of
+            # asyncio.create_subprocess_exec: on Windows, uvicorn --reload uses a
+            # selector event loop that cannot start subprocesses (NotImplementedError).
+            return await asyncio.to_thread(self._run_python, source_code, stdin, language)
+
         # Other languages are not executed yet. Never report them as Accepted.
         result = self._error_result(
             f"{piston_lang} is not supported yet. Please write your solution in Python."
         )
         result["language_id"] = language
         return result
+
+    def _run_python(self, source_code: str, stdin: str, language: str) -> Dict[str, Any]:
+        """Run Python code in a child process with a time limit (blocking; call via a thread)."""
+        import os
+        import subprocess
+        import tempfile
+
+        fd, temp_filename = tempfile.mkstemp(suffix=".py")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(source_code)
+            env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
+            try:
+                proc = subprocess.run(
+                    [sys.executable, temp_filename],
+                    input=(stdin or "").encode("utf-8"),
+                    capture_output=True,
+                    timeout=EXEC_TIMEOUT_SECONDS,
+                    env=env,
+                )
+            except subprocess.TimeoutExpired:
+                return {
+                    "status_id": 5,
+                    "status": "Time Limit Exceeded",
+                    "verdict": "Time Limit Exceeded",
+                    "stdout": "",
+                    "stderr": f"Time limit exceeded ({EXEC_TIMEOUT_SECONDS}s). Check for infinite loops.",
+                    "compile_output": "",
+                    "time": None,
+                    "memory": None,
+                    "language_id": language,
+                    "accepted": False,
+                }
+            except Exception as e:  # e.g. interpreter could not start
+                logger.exception("Failed to run candidate code")
+                result = self._error_result(f"Could not run code: {e}")
+                result["language_id"] = language
+                return result
+
+            stdout = proc.stdout.decode("utf-8", errors="replace")
+            stderr = proc.stderr.decode("utf-8", errors="replace")
+            # Show only the candidate-relevant part of a traceback (hide temp paths)
+            stderr = stderr.replace(temp_filename, "solution.py")
+            accepted = proc.returncode == 0
+            return {
+                "status_id": 3 if accepted else 7,
+                "status": "Accepted" if accepted else "Runtime Error",
+                "verdict": "Accepted" if accepted else "Runtime Error",
+                "stdout": stdout if stdout else "Code executed successfully (No output).",
+                "stderr": stderr,
+                "compile_output": "",
+                "time": None,
+                "memory": None,
+                "language_id": language,
+                "accepted": accepted,
+            }
+        finally:
+            try:
+                os.remove(temp_filename)
+            except OSError:
+                pass
 
     def _parse_result(self, raw: Dict[str, Any], language: str) -> Dict[str, Any]:
         """

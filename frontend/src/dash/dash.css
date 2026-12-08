@@ -219,7 +219,7 @@
 .who b { font-weight: 500; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
 .who small { color: var(--d-dim); display: block; font-size: 0.74rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
 .meter { position: relative; height: 6px; border-radius: 999px; background: var(--d-bar); overflow: hidden; min-width: 60px; }
-.meter > i { position: absolute; inset: 0; border-radius: inherit; background: var(--d-silver); transform-origin: left; }
+.meter > i { position: absolute; inset: 0; border-radius: inherit; background: #6ea8fe; transform-origin: left; }
 .meter.ok > i { background: var(--d-ok); }
 .meter.bad > i { background: var(--d-err); }
 
@@ -240,9 +240,9 @@
 .chart .ax { fill: var(--d-dim); font-size: 11px; }
 .chart .ax.on { fill: var(--d-text); font-weight: 600; }
 .chart .grid { stroke: var(--d-line); stroke-width: 1; }
-.chart .bar { fill: var(--d-bar); transition: fill 140ms var(--d-ease); }
+.chart .bar { fill: #24344f; transition: fill 140ms var(--d-ease); }
 .chart .bar.hot { fill: url(#d-hatch); }
-.chart .bar.hov { fill: #3d3d46; }
+.chart .bar.hov { fill: #35507c; }
 .chart .bar.hot.hov { fill: url(#d-hatch); filter: brightness(1.15); }
 .chart .grow { transform-box: fill-box; transform-origin: 50% 100%; animation: d-grow 520ms var(--d-ease) both; }
 @keyframes d-grow { from { transform: scaleY(0); } }
@@ -270,9 +270,9 @@
 /* Heatmap */
 .heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 13px); grid-auto-columns: 13px; gap: 4px; justify-content: space-between; }
 .heat i { width: 13px; height: 13px; border-radius: 3px; background: #16161a; display: block; }
-.heat i[data-l="1"] { background: #3a3a42; }
-.heat i[data-l="2"] { background: #7c7c86; }
-.heat i[data-l="3"] { background: var(--d-silver); }
+.heat i[data-l="1"] { background: #1f3354; }
+.heat i[data-l="2"] { background: #3d6bb3; }
+.heat i[data-l="3"] { background: #6ea8fe; }
 
 /* Empty + skeleton */
 .dempty { display: grid; place-items: center; text-align: center; gap: 10px; padding: 28px 12px; color: var(--d-muted); font-size: 0.88rem; }

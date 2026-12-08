@@ -19,7 +19,7 @@ const NAV = [
   { id: 'history', label: 'History', icon: History },
 ]
 
-const ROUND_COLORS = { aptitude_mcq: SERIES[0], role_mcq: SERIES[1], adaptive: SERIES[2], coding: '#C9CBD6', communication: SERIES[3], confidence: '#8C8C96' }
+const ROUND_COLORS = { aptitude_mcq: SERIES[0], role_mcq: SERIES[1], adaptive: SERIES[2], coding: SERIES[3], communication: SERIES[4], confidence: SERIES[5] }
 
 const greeting = () => {
   const h = new Date().getHours()
@@ -149,13 +149,13 @@ function Overview({ d, go, onReplay, onPractice }) {
           action={<button className="dsh-link" onClick={() => go('rounds')}>By round <ChevronRight size={13} style={{ verticalAlign: -2 }} /></button>}>
           <Lines
             data={tl.map((t, i) => ({ ...t, label: `#${d.timeline.length - tl.length + i + 1}` }))}
-            series={[{ key: 'overall', label: 'Overall', color: '#E4E6EE' }, { key: 'coding', label: 'Coding', color: '#6E6E78' }]}
+            series={[{ key: 'overall', label: 'Overall', color: SERIES[0] }, { key: 'coding', label: 'Coding', color: SERIES[1] }]}
             mark={d.pass_mark} markLabel={`pass ${Math.round(d.pass_mark)}`}
             xLabel={(t, i, full) => (full ? `${fmtDate(t.date)} · ${t.role}` : t.label)}
             onPoint={(t) => onReplay(t.id)} ariaLabel="Overall score per interview"
           />
           <div className="legend" style={{ marginTop: 10 }}>
-            <span><i style={{ background: '#E4E6EE' }} />Overall</span><span><i style={{ background: '#6E6E78' }} />Coding</span>
+            <span><i style={{ background: SERIES[0] }} />Overall</span><span><i style={{ background: SERIES[1] }} />Coding</span>
           </div>
         </Card>
         <Card className="c-4" title="Skill shape" sub="Latest against your average"
@@ -206,7 +206,7 @@ function WeekGoal({ done, goal }) {
   return (
     <div style={{ display: 'flex', gap: 6 }} role="img" aria-label={`${done} of ${goal} interviews this week`}>
       {Array.from({ length: goal }).map((_, i) => (
-        <div key={i} style={{ flex: 1, height: 30, borderRadius: 10, border: '1px solid var(--d-line-2)', background: i < done ? '#E4E6EE' : 'transparent', display: 'grid', placeItems: 'center', color: i < done ? '#0a0a0c' : 'var(--d-dim)' }}>
+        <div key={i} style={{ flex: 1, height: 30, borderRadius: 10, border: '1px solid var(--d-line-2)', background: i < done ? SERIES[0] : 'transparent', display: 'grid', placeItems: 'center', color: i < done ? '#0a0a0c' : 'var(--d-dim)' }}>
           {i < done ? <CircleCheck size={15} /> : <span style={{ fontSize: 12 }}>{i + 1}</span>}
         </div>
       ))}
@@ -270,7 +270,7 @@ function Skills({ d }) {
   const best = [...d.radar].sort((a, b) => b.latest - a.latest)
   return (
     <div className="dsh-grid">
-      <Card className="c-7" title="Skill radar" sub="Latest interview (silver) against your average (dashed)">
+      <Card className="c-7" title="Skill radar" sub="Latest interview (blue) against your average (dashed violet)">
         {d.radar.length ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(160px, 220px)', gap: 20, alignItems: 'center' }} className="radar-split">
             <Radar axes={d.radar} size={300} />

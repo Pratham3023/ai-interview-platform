@@ -152,9 +152,9 @@ function Overview({ go }) {
         <Card className="c-4" title="Completion" sub={`${k.completed_total} of ${k.interviews_total} interviews finished`}>
           <div style={{ display: 'grid', placeItems: 'center', gap: 14 }}>
             <Donut size={180} center={`${Math.round(k.completion_rate)}%`} sub="finished"
-              data={[{ label: 'Finished', value: k.completed_total, color: '#E4E6EE' }, { label: 'Unfinished', value: k.interviews_total - k.completed_total, color: '#2F2F36' }]} />
+              data={[{ label: 'Finished', value: k.completed_total, color: SERIES[0] }, { label: 'Unfinished', value: k.interviews_total - k.completed_total, color: '#2F2F36' }]} />
             <div className="legend" style={{ justifyContent: 'center' }}>
-              <span><i style={{ background: '#E4E6EE' }} />Finished <b>{k.completed_total}</b></span>
+              <span><i style={{ background: SERIES[0] }} />Finished <b>{k.completed_total}</b></span>
               <span><i style={{ background: '#2F2F36' }} />Unfinished <b>{k.interviews_total - k.completed_total}</b></span>
             </div>
           </div>
@@ -177,14 +177,14 @@ function Overview({ go }) {
           </div>
         </Card>
         <Card className="c-5" title="Average by round" sub="Finished interviews">
-          <Bars data={d.rounds.map(r => ({ label: r.label, value: r.avg }))} height={200} format={(v) => Math.round(v)} highlight={d.rounds.reduce((b, r, i, a) => (r.avg < a[b].avg ? i : b), 0)} ariaLabel="Average score by round" />
-          <div className="kpi-note" style={{ marginTop: 6 }}>Hatched: the weakest round across the platform.</div>
+          <Bars palette data={d.rounds.map(r => ({ label: r.label, value: r.avg }))} height={200} format={(v) => Math.round(v)} highlight={d.rounds.reduce((b, r, i, a) => (r.avg < a[b].avg ? i : b), 0)} ariaLabel="Average score by round" />
+          <div className="kpi-note" style={{ marginTop: 6 }}>The bold label marks the weakest round across the platform.</div>
         </Card>
       </div>
 
       <div className="dsh-grid">
         <Card className="c-4" title="Score distribution">
-          <Bars data={d.score_distribution.map(s => ({ label: s.range.split('-')[0], value: s.count, tip: `${s.range} points` }))} height={180} ariaLabel="Score distribution" />
+          <Bars data={d.score_distribution.map((s, i, a) => ({ label: s.range.split('-')[0], value: s.count, tip: `${s.range} points`, color: SCORE_RAMP[Math.round(i * (SCORE_RAMP.length - 1) / Math.max(1, a.length - 1))] }))} height={180} ariaLabel="Score distribution" />
         </Card>
         <Card className="c-4" title="Weakest topics" sub="How often a topic came up weak">
           {d.weak_topics.slice(0, 6).map(w => {
@@ -375,7 +375,8 @@ function SessionList({ rows }) {
 /* ── Question bank ────────────────────────────────────────── */
 
 const TYPES = { aptitude_mcq: 'Aptitude MCQ', role_mcq: 'Role MCQ', technical: 'Open answer', coding: 'Coding', intro: 'Intro' }
-const DIFF_COLOR = { easy: '#A3A3AD', medium: '#E4E6EE', hard: '#6E6E78' }
+const DIFF_COLOR = { easy: OK, medium: '#F5B94F', hard: ERR }
+const SCORE_RAMP = ['#FF7A6E', '#FF9466', '#F5B94F', '#B7D36B', '#5BD38A']
 
 function QuestionsView({ q }) {
   const [f, setF] = useState({ type: '', difficulty: '', topic: '', flag: '', page: 1 })
@@ -564,7 +565,7 @@ function QuestionDrawer({ q, topics, onClose, onSaved }) {
 
 /* ── Coding monitor ───────────────────────────────────────── */
 
-const VERDICT_COLOR = { Accepted: OK, 'Wrong Answer': ERR, 'Runtime Error': '#E8C37A', 'Compile Error': '#E8C37A', 'Time Limit': '#A3A3AD' }
+const VERDICT_COLOR = { Accepted: OK, 'Wrong Answer': ERR, 'Runtime Error': '#E8C37A', 'Compile Error': '#E8C37A', 'Time Limit': '#B392F0' }
 
 function CodingView() {
   const { data: d, error, reload } = useLoad(() => adminAPI.coding(), [])
@@ -592,7 +593,7 @@ function CodingView() {
           )) : <Empty>No failures recorded.</Empty>}
         </Card>
         <Card className="c-4" title="Languages">
-          <Bars data={d.languages.map(l => ({ label: l.language, value: l.count }))} height={180} ariaLabel="Runs by language" />
+          <Bars palette data={d.languages.map(l => ({ label: l.language, value: l.count }))} height={180} ariaLabel="Runs by language" />
         </Card>
       </div>
       <Card title="By question" sub="Lowest acceptance first">

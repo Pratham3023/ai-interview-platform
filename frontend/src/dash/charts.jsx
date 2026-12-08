@@ -8,7 +8,9 @@ import { useReducedMotion } from '../context/MotionPref'
  * compositor at the display's refresh rate, and switch off with reduced motion.
  */
 
-export const SERIES = ['#F4F4F6', '#A3A3AD', '#6E6E78', '#C9CBD6', '#4A4A53']
+// distinct hues that hold up on the near-black base; green/red stay reserved for pass/fail
+export const SERIES = ['#6EA8FE', '#F5B94F', '#B392F0', '#3DD6C6', '#F27BB5', '#FF9466']
+export const ACCENT = SERIES[0]
 export const OK = '#5BD38A'
 export const ERR = '#FF7A6E'
 
@@ -38,7 +40,7 @@ const niceMax = (v) => {
  * Bar chart. data: [{ label, value, tip? }]. The highlighted bar (default: the
  * largest) is hatched silver; hovering any bar shows its tooltip.
  */
-export function Bars({ data, height = 220, highlight, format = (v) => v, yTicks = 4, onBar, maxLabels = 14, ariaLabel }) {
+export function Bars({ data, height = 220, highlight, palette = false, format = (v) => v, yTicks = 4, onBar, maxLabels = 14, ariaLabel }) {
   const [ref, w] = useWidth()
   const [hov, setHov] = useState(null)
   const hid = 'h' + useId().replace(/:/g, '')
@@ -60,8 +62,8 @@ export function Bars({ data, height = 220, highlight, format = (v) => v, yTicks 
     <div className="chart" ref={ref} onMouseLeave={() => setHov(null)}>
       <svg width={w} height={height} role="img" aria-label={ariaLabel}>
         <pattern id={hid} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="7" height="7" fill="#E4E6EE" />
-          <line x1="0" y1="0" x2="0" y2="7" stroke="#8C8C96" strokeWidth="3" />
+          <rect width="7" height="7" fill="#9CC3FF" />
+          <line x1="0" y1="0" x2="0" y2="7" stroke="#4F7FD0" strokeWidth="3" />
         </pattern>
         {Array.from({ length: nTicks + 1 }).map((_, i) => {
           const v = tickStep * i
@@ -78,11 +80,13 @@ export function Bars({ data, height = 220, highlight, format = (v) => v, yTicks 
           const h = Math.max(v > 0 ? 3 : 0, (v / max) * innerH)
           const x = padL + slot * i + (slot - bw) / 2
           const y = padT + innerH - h
+          const col = d.color || (palette ? SERIES[i % SERIES.length] : null)
+          const fill = col ? col : i === hi ? `url(#${hid})` : undefined
           return (
             <g key={d.label + i}>
               <rect
                 className={'bar grow' + (i === hi ? ' hot' : '') + (hov === i ? ' hov' : '')}
-                style={{ animationDelay: `calc(var(--d, 0ms) + ${120 + i * step}ms)`, fill: i === hi ? `url(#${hid})` : undefined }}
+                style={{ animationDelay: `calc(var(--d, 0ms) + ${120 + i * step}ms)`, fill, fillOpacity: col ? (i === hi || hov === i ? 1 : 0.72) : undefined }}
                 x={x} y={y} width={bw} height={h} rx={Math.min(8, bw / 3)}
               />
               {/* full-height hit area so short bars are easy to hover */}
@@ -272,14 +276,14 @@ export function Radar({ axes, size = 260 }) {
           <polygon key={v} points={axes.map((_, i) => pt(i, v).join(',')).join(' ')} fill="none" stroke="#1f1f25" />
         ))}
         {axes.map((_, i) => { const [x, y] = pt(i, 100); return <line key={i} x1={cx} y1={cy} x2={x} y2={y} stroke="#1f1f25" /> })}
-        <polygon className="fade" points={poly('average')} fill="none" stroke="#6E6E78" strokeDasharray="4 4" strokeWidth="1.5" />
-        <polygon className="fade" points={poly('latest')} fill="rgba(228,230,238,0.14)" stroke="#E4E6EE" strokeWidth="2" strokeLinejoin="round" />
+        <polygon className="fade" points={poly('average')} fill="none" stroke="#B392F0" strokeDasharray="4 4" strokeWidth="1.5" />
+        <polygon className="fade" points={poly('latest')} fill="rgba(110,168,254,0.18)" stroke="#6EA8FE" strokeWidth="2" strokeLinejoin="round" />
         {axes.map((a, i) => {
           const [x, y] = pt(i, a.latest)
           const [lx, ly] = pt(i, 122)
           return (
             <g key={a.skill} onMouseEnter={() => setHov(i)} onMouseLeave={() => setHov(null)}>
-              <circle cx={x} cy={y} r={hov === i ? 5 : 3.5} fill="#E4E6EE" style={{ transition: 'r 140ms' }} />
+              <circle cx={x} cy={y} r={hov === i ? 5 : 3.5} fill="#6EA8FE" style={{ transition: 'r 140ms' }} />
               <text className={'ax' + (hov === i ? ' on' : '')} x={lx} y={ly + 4} textAnchor="middle">{a.skill}</text>
               {hov === i && <text x={x} y={y - 10} textAnchor="middle" style={{ fill: '#fff', fontSize: 12, fontWeight: 600 }}>{Math.round(a.latest || 0)}</text>}
               <circle cx={lx} cy={ly} r="22" fill="transparent" />
@@ -339,7 +343,7 @@ export function Bezel({ value = 0, target, size = 220, label = 'ready' }) {
 }
 
 /** Inline trend for a round's recent scores. */
-export function Spark({ values, width = 120, height = 34, color = '#E4E6EE' }) {
+export function Spark({ values, width = 120, height = 34, color = '#6EA8FE' }) {
   const v = values.filter(x => x != null)
   if (v.length < 2) return <svg width={width} height={height} aria-hidden="true"><line x1="0" x2={width} y1={height - 2} y2={height - 2} stroke="#2a2a31" strokeDasharray="3 4" /></svg>
   const max = 100

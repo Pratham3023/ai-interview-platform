@@ -40,7 +40,8 @@ api.interceptors.response.use(
       error.message ||
       'An unexpected error occurred'
 
-    if (error.response?.status === 401) {
+    const suspended = error.response?.status === 403 && /suspended/i.test(detailText)
+    if (error.response?.status === 401 || suspended) {
       localStorage.removeItem('access_token')
       localStorage.removeItem('user')
       if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
@@ -136,6 +137,27 @@ export const roadmapAPI = {
 
 export const dashboardAPI = {
   getDashboard: () => api.get('/api/dashboard'),
+  getInsights: () => api.get('/api/dashboard/insights'),
+}
+
+// ── Admin API ──────────────────────────────────────────────────────────────
+
+export const adminAPI = {
+  overview: (days = 30) => api.get('/api/admin/overview', { params: { days } }),
+  users: (params) => api.get('/api/admin/users', { params }),
+  user: (id) => api.get(`/api/admin/users/${id}`),
+  updateUser: (id, patch) => api.patch(`/api/admin/users/${id}`, patch),
+  resetUser: (id, confirmEmail) => api.post(`/api/admin/users/${id}/reset`, { confirm_email: confirmEmail }),
+  questions: (params) => api.get('/api/admin/questions', { params }),
+  createQuestion: (q) => api.post('/api/admin/questions', q),
+  updateQuestion: (id, q) => api.put(`/api/admin/questions/${id}`, q),
+  deleteQuestion: (id) => api.delete(`/api/admin/questions/${id}`),
+  coding: () => api.get('/api/admin/coding'),
+  aiHealth: () => api.get('/api/admin/ai-health'),
+  leaderboard: (params) => api.get('/api/admin/leaderboard', { params }),
+  settings: () => api.get('/api/admin/settings'),
+  saveSettings: (patch) => api.put('/api/admin/settings', patch),
+  resetSettings: () => api.post('/api/admin/settings/reset'),
 }
 
 export default api

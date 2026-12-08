@@ -30,6 +30,14 @@ def verify_password(plain: str, hashed: str) -> bool:
     return pwd_context.verify(plain, hashed)
 
 
+def user_role(user: dict) -> str:
+    """'admin' for promoted accounts and for emails listed in ADMIN_EMAILS."""
+    if user.get("role") == "admin":
+        return "admin"
+    listed = {e.strip().lower() for e in (settings.ADMIN_EMAILS or "").split(",") if e.strip()}
+    return "admin" if (user.get("email") or "").lower() in listed else "user"
+
+
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
     to_encode = data.copy()
     expire = datetime.utcnow() + (
@@ -59,7 +67,16 @@ async def get_current_user(
     user = await db.users.find_one({"_id": user_id})
     if not user:
         raise credentials_exception
+    if user.get("is_active") is False:
+        raise HTTPException(status_code=403, detail="This account has been suspended. Contact the administrator.")
+    user["role"] = user_role(user)
     return user
+
+
+async def require_admin(current_user=Depends(get_current_user)):
+    if current_user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admins only")
+    return current_user
 
 
 @router.post("/register", response_model=TokenResponse, status_code=201)
@@ -67,6 +84,9 @@ async def register(
     data: UserRegisterRequest,
     db: AsyncIOMotorDatabase = Depends(get_mongo_db),
 ):
+    from app.services.app_settings import runtime as platform
+    if not platform.get("registrations_open", True):
+        raise HTTPException(status_code=403, detail="New sign-ups are paused right now. Please try again later.")
     existing = await db.users.find_one({"email": data.email})
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
@@ -81,6 +101,7 @@ async def register(
         "created_at": datetime.utcnow(),
         "updated_at": datetime.utcnow(),
         "is_active": True,
+        "role": "user",
     }
     await db.users.insert_one(user_doc)
 
@@ -90,6 +111,7 @@ async def register(
         user_id=user_id,
         full_name=data.full_name,
         email=data.email,
+        role=user_role(user_doc),
     )
 
 
@@ -104,13 +126,17 @@ async def login(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
         )
+    if user.get("is_active") is False:
+        raise HTTPException(status_code=403, detail="This account has been suspended. Contact the administrator.")
 
+    await db.users.update_one({"_id": user["_id"]}, {"$set": {"last_login": datetime.utcnow()}})
     token = create_access_token({"sub": user["_id"]})
     return TokenResponse(
         access_token=token,
         user_id=user["_id"],
         full_name=user["full_name"],
         email=user["email"],
+        role=user_role(user),
     )
 
 
@@ -121,4 +147,5 @@ async def get_me(current_user=Depends(get_current_user)):
         email=current_user["email"],
         full_name=current_user["full_name"],
         created_at=current_user["created_at"],
+        role=current_user.get("role", "user"),
     )

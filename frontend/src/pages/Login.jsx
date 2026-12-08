@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import AuthLayout from '../components/AuthLayout'
 import { PasswordInput } from '../components/AuthBits'
-import { useAuth } from '../context/AuthContext'
+import { useAuth, homeFor } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 
 export default function Login() {
@@ -14,9 +14,9 @@ export default function Login() {
   const handleSubmit = async (e) => {
     e.preventDefault()
     try {
-      await login(email, password)
+      const data = await login(email, password)
       toast.success('Welcome back!')
-      navigate('/dashboard')
+      navigate(homeFor({ role: data?.role }))
     } catch (err) {
       toast.error(err.message || 'Login failed')
     }

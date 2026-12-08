@@ -60,13 +60,12 @@ export default function WatchCanvas({ progress, still = false, fallback = null, 
     }
 
     const target = new THREE.Vector3(0, 0.31, 0)
-    let lastP = -1, lastMx = 0, lastMy = 0, frameNo = 0
+    let lastT = 0
     const draw = (time) => {
       const p = progress ? progress.get() : 1
-      // when nothing is moving but the second hand, 30fps is plenty
-      const moving = Math.abs(p - lastP) > 1e-4 || Math.abs(mouse.tx - lastMx) + Math.abs(mouse.ty - lastMy) > 1e-3 || Math.abs(mouse.tx - mouse.x) + Math.abs(mouse.ty - mouse.y) > 2e-3
-      lastP = p; lastMx = mouse.tx; lastMy = mouse.ty
-      if (!still && !moving && (frameNo++ & 1)) return
+      // every frame renders, so 120/144Hz screens get a frame per refresh; easing is scaled by frame time
+      const dt = lastT ? Math.min(50, time - lastT) : 16.7
+      lastT = time
       const k = {}
       for (const name in PARTS) { const [a, b] = PARTS[name]; k[name] = 1 - smooth((p - a) / (b - a)) }
       watch.setAssembly(k)
@@ -75,7 +74,8 @@ export default function WatchCanvas({ progress, still = false, fallback = null, 
       const real = (d.getHours() % 12) * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000
       watch.setTime(still ? 10 * 3600 + 600 + 30 : real, still ? 0 : time / 1000)
 
-      mouse.x += (mouse.tx - mouse.x) * 0.06; mouse.y += (mouse.ty - mouse.y) * 0.06
+      const ease = 1 - Math.pow(1 - 0.06, dt / 16.7)
+      mouse.x += (mouse.tx - mouse.x) * ease; mouse.y += (mouse.ty - mouse.y) * ease
       const built = smooth((p - 0.05) / 0.8)
       const idle = still ? 0 : Math.sin(time * 0.00035) * 0.06
       const az = lerp(-0.75, 0.1, built) + mouse.x * 0.22 + idle
@@ -98,7 +98,7 @@ export default function WatchCanvas({ progress, still = false, fallback = null, 
     }
 
     let raf = 0, visible = false
-    let prevT = 0, acc = 0, n = 0
+    let prevT = 0, acc = 0, n = 0, base = 16.7
     const loop = (t) => {
       raf = requestAnimationFrame(loop)
       if (document.hidden) { prevT = 0; return }
@@ -107,8 +107,10 @@ export default function WatchCanvas({ progress, still = false, fallback = null, 
         acc += t - prevT; n++
         if (n === 40) {
           const avg = acc / n
-          if (avg > 19 && pr() > 0.75) { quality = Math.max(0.5, quality - 0.15); renderer.setPixelRatio(pr()); renderer.setSize(w, h, false) }
-          else if (avg < 13 && quality < 1) { quality = Math.min(1, quality + 0.1); renderer.setPixelRatio(pr()); renderer.setSize(w, h, false) }
+          // judge against this screen's own refresh (8.3ms at 120Hz, 16.7ms at 60Hz)
+          base = Math.min(base, avg)
+          if (avg > base * 1.4 && pr() > 0.75) { quality = Math.max(0.5, quality - 0.15); renderer.setPixelRatio(pr()); renderer.setSize(w, h, false) }
+          else if (avg < base * 1.12 && quality < 1) { quality = Math.min(1, quality + 0.1); renderer.setPixelRatio(pr()); renderer.setSize(w, h, false) }
           acc = 0; n = 0
         }
       }

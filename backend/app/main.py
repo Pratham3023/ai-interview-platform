@@ -19,6 +19,13 @@ from app.api.coding import router as coding_router
 from app.api.results import (
     scoring_router, feedback_router, roadmap_router, dashboard_router
 )
+from app.api.insights import router as insights_router
+from app.api.admin import router as admin_router
+from app.services import ai_metrics, app_settings
+from app.services.gemini_service import gemini_service
+
+# time and count every Gemini call for the admin AI-health view
+ai_metrics.instrument(gemini_service)
 
 logging.basicConfig(
     level=logging.DEBUG if settings.DEBUG else logging.INFO,
@@ -31,7 +38,8 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     # Startup: warm up connections
     logger.info("Starting %s v%s", settings.APP_NAME, settings.APP_VERSION)
-    await get_mongo_db()
+    db = await get_mongo_db()
+    await app_settings.load(db)   # admin settings: timers, thresholds, AI switch
     redis_client = await get_redis()
     FastAPICache.init(RedisBackend(redis_client), prefix="fastapi-cache")
     yield
@@ -76,7 +84,9 @@ app.include_router(coding_router)
 app.include_router(scoring_router)
 app.include_router(feedback_router)
 app.include_router(roadmap_router)
+app.include_router(insights_router)   # before dashboard_router: /api/dashboard/insights
 app.include_router(dashboard_router)
+app.include_router(admin_router)
 
 
 # ── Health Check ──────────────────────────────────────────────────────────────

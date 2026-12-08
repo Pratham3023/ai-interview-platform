@@ -1,216 +1,449 @@
-import React, { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { ChevronRight, ClipboardList, Trophy, Gauge, Target, Activity, Radar as RadarIcon, TrendingUp, History, Plus, FileText, ArrowRight } from 'lucide-react'
-import { Tilt, CountUp } from '../components/Motion'
-import { Reveal, Stagger, StaggerItem } from '../components/Reveal'
-import { dashboardAPI } from '../services/api'
-import { useAuth } from '../context/AuthContext'
-import {
-  RadarChart, Radar, PolarGrid, PolarAngleAxis, ResponsiveContainer,
-  AreaChart, Area, XAxis, Tooltip,
-} from 'recharts'
+import React, { useEffect, useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { verdictLine } from '../components/Marks'
+import {
+  LayoutGrid, Layers, Radar as RadarIcon, Target, History, Play, Flame, Trophy, Gauge, ClipboardCheck,
+  Mic, ArrowRight, RotateCcw, BookOpen, FileText, ChevronRight, CircleCheck, CircleX, Clock3,
+} from 'lucide-react'
+import Shell, { Card, Kpi, Delta, Empty, Skeleton, Drawer, fmtDate, fmtAgo } from '../dash/Shell'
+import { Bars, Lines, Radar, Bezel, Spark, Heatmap, Meter, SERIES, OK } from '../dash/charts'
+import { dashboardAPI, resumeAPI, interviewAPI } from '../services/api'
+import { useAuth } from '../context/AuthContext'
 
-const fmtDate = (d) =>
-  new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+const NAV = [
+  { id: 'overview', label: 'Overview', icon: LayoutGrid },
+  { id: 'rounds', label: 'Rounds', icon: Layers },
+  { id: 'skills', label: 'Skills and voice', icon: RadarIcon },
+  { id: 'practice', label: 'Practice', icon: Target },
+  { id: 'history', label: 'History', icon: History },
+]
+
+const ROUND_COLORS = { aptitude_mcq: SERIES[0], role_mcq: SERIES[1], adaptive: SERIES[2], coding: '#C9CBD6', communication: SERIES[3], confidence: '#8C8C96' }
+
+const greeting = () => {
+  const h = new Date().getHours()
+  return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
+}
 
 export default function Dashboard() {
-  const { user }   = useAuth()
-  const navigate   = useNavigate()
-  const [data, setData]       = useState(null)
-  const [loading, setLoading] = useState(true)
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const section = NAV.some(n => n.id === params.get('s')) ? params.get('s') : 'overview'
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(null)
+  const [query, setQuery] = useState('')
+  const [replay, setReplay] = useState(null)
 
-  useEffect(() => {
-    dashboardAPI.getDashboard()
-      .then(setData)
-      .catch(e => toast.error(e.message))
-      .finally(() => setLoading(false))
-  }, [])
+  const load = () => {
+    setError(null)
+    dashboardAPI.getInsights().then(setData).catch(e => setError(e.message))
+  }
+  useEffect(load, [])
 
-  if (loading) return (
-    <div className="page-wrapper dash" aria-busy="true">
-      <div className="skeleton margin-b-8" style={{ height: 34, width: 260 }} />
-      <div className="skeleton margin-b-8" style={{ height: 96 }} />
-      <div className="grid-2">
-        <div className="skeleton" style={{ height: 260 }} />
-        <div className="skeleton" style={{ height: 260 }} />
+  const go = (s) => setParams(s === 'overview' ? {} : { s }, { replace: false })
+
+  // Practice starts a new interview on the latest resume (setup lets them pick the role).
+  const startInterview = async (focus) => {
+    try {
+      const list = await resumeAPI.listResumes()
+      const latest = Array.isArray(list) && list.length ? list[list.length - 1] : null
+      const id = latest?.resume_id || latest?.id
+      if (!id) return navigate('/upload')
+      navigate(`/interview/setup/${id}` + (focus ? `?focus=${encodeURIComponent(focus)}` : ''))
+    } catch {
+      navigate('/upload')
+    }
+  }
+
+  const first = (data?.user?.name || user?.full_name || '').split(' ')[0]
+  const hasData = data && data.totals.interviews > 0
+
+  const searchHit = (q) => {
+    const s = q.trim().toLowerCase()
+    if (!s) return
+    if (data?.weak_topics?.some(w => w.topic.toLowerCase().includes(s))) return go('practice')
+    if (data?.history?.some(h => (h.role || '').toLowerCase().includes(s))) return go('history')
+    const n = NAV.find(n => n.label.toLowerCase().includes(s))
+    if (n) return go(n.id)
+    toast('Nothing matched “' + q + '”')
+  }
+
+  return (
+    <Shell
+      nav={NAV.map(n => n.id === 'practice' && data?.weak_topics?.length ? { ...n, badge: data.weak_topics.length } : n)}
+      active={section} onNav={go} home="/"
+      title={first ? `${greeting()}, ${first}` : 'Your dashboard'}
+      subtitle={hasData ? `${data.totals.completed} finished interview${data.totals.completed === 1 ? '' : 's'} so far. Here is where you stand.` : 'Your practice record, scores and what to work on next.'}
+      search={{ value: query, onChange: setQuery, onSubmit: searchHit, placeholder: 'Search topics, roles, sections…', label: 'Search your dashboard' }}
+      tools={<button type="button" className="dbtn pri" style={{ height: 46, padding: '0 20px' }} onClick={() => startInterview()}><Play size={15} fill="currentColor" /> Start interview</button>}
+      viewKey={section + (data ? '' : '-loading')}
+    >
+      {error ? (
+        <Card><Empty title="Couldn’t load your dashboard" action={<button className="dbtn" onClick={load}><RotateCcw size={14} /> Try again</button>}>{error}</Empty></Card>
+      ) : !data ? (
+        <Skeleton />
+      ) : !hasData ? (
+        <Card>
+          <Empty icon={FileText} title="No interviews yet" action={<button className="dbtn pri" onClick={() => startInterview()}><Play size={14} fill="currentColor" /> Start your first interview</button>}>
+            Upload a resume and sit one mock interview. Your readiness, round scores and weak topics will show up here.
+          </Empty>
+        </Card>
+      ) : section === 'overview' ? (
+        <Overview d={data} go={go} onReplay={setReplay} onPractice={startInterview} />
+      ) : section === 'rounds' ? (
+        <Rounds d={data} onReplay={setReplay} />
+      ) : section === 'skills' ? (
+        <Skills d={data} />
+      ) : section === 'practice' ? (
+        <Practice d={data} onPractice={startInterview} navigate={navigate} />
+      ) : (
+        <HistoryView d={data} onReplay={setReplay} filter={query} />
+      )}
+
+      <ReplayDrawer id={replay} onClose={() => setReplay(null)} navigate={navigate} />
+    </Shell>
+  )
+}
+
+/* ── Overview ─────────────────────────────────────────────── */
+
+function Overview({ d, go, onReplay, onPractice }) {
+  const r = d.readiness
+  const tl = d.timeline.slice(-12)
+  const week = d.streak
+  return (
+    <div style={{ display: 'grid', gap: 16 }}>
+      <div className="dsh-grid">
+        <div className="c-3"><Kpi icon={Gauge} label="Readiness" value={Math.round(r.score)} unit="/100" delta={r.previous == null ? null : r.score - r.previous} note="last 3 vs before" /></div>
+        <div className="c-3"><Kpi icon={Trophy} label="Best score" value={Math.round(d.totals.best)} unit="/100" note={`pass mark ${Math.round(d.pass_mark)}`} /></div>
+        <div className="c-3"><Kpi icon={ClipboardCheck} label="Interviews" value={d.totals.interviews} delta={undefined} note={`${d.totals.completed} finished · ${d.totals.in_progress} open`} /></div>
+        <div className="c-3"><Kpi icon={Flame} label="Streak" value={week.current} unit={week.current === 1 ? ' day' : ' days'} note={`best ${week.best}`} /></div>
+      </div>
+
+      <div className="dsh-grid">
+        <Card className="c-8" title="Score over time" sub="Overall score per finished interview. Click a point to open it."
+          action={<button className="dsh-link" onClick={() => go('rounds')}>By round <ChevronRight size={13} style={{ verticalAlign: -2 }} /></button>}>
+          <Lines
+            data={tl.map((t, i) => ({ ...t, label: `#${d.timeline.length - tl.length + i + 1}` }))}
+            series={[{ key: 'overall', label: 'Overall', color: '#E4E6EE' }, { key: 'coding', label: 'Coding', color: '#6E6E78' }]}
+            mark={d.pass_mark} markLabel={`pass ${Math.round(d.pass_mark)}`}
+            xLabel={(t, i, full) => (full ? `${fmtDate(t.date)} · ${t.role}` : t.label)}
+            onPoint={(t) => onReplay(t.id)} ariaLabel="Overall score per interview"
+          />
+          <div className="legend" style={{ marginTop: 10 }}>
+            <span><i style={{ background: '#E4E6EE' }} />Overall</span><span><i style={{ background: '#6E6E78' }} />Coding</span>
+          </div>
+        </Card>
+        <Card className="c-4" title="Readiness" sub={`From your last ${r.based_on || 0} interview${r.based_on === 1 ? '' : 's'}`}>
+          <div style={{ display: 'grid', placeItems: 'center', gap: 12 }}>
+            <Bezel value={r.score} target={r.target} size={200} label={`next goal ${r.target}`} />
+            <p style={{ color: 'var(--d-muted)', fontSize: '0.84rem', textAlign: 'center', maxWidth: 260 }}>
+              {r.score >= d.pass_mark
+                ? 'You are above the pass mark. Keep the streak going to hold it.'
+                : `${Math.ceil(r.target - r.score)} points to your next goal. Your weakest topics are the fastest way there.`}
+            </p>
+          </div>
+        </Card>
+      </div>
+
+      <div className="dsh-grid">
+        <Card className="c-5" title="Weak topics" sub="Lowest latest score first"
+          action={<button className="dsh-link" onClick={() => go('practice')}>See all <ChevronRight size={13} style={{ verticalAlign: -2 }} /></button>}>
+          {d.weak_topics.length ? d.weak_topics.slice(0, 4).map(w => (
+            <div key={w.topic} className="lrow">
+              <div className="l" style={{ flex: 1 }}>
+                <span style={{ minWidth: 0 }}>{w.topic}</span>
+              </div>
+              <div style={{ width: 90 }}><Meter value={w.latest ?? 0} tone={(w.latest ?? 0) < d.pass_mark ? 'bad' : 'ok'} /></div>
+              <span style={{ width: 34, textAlign: 'right', fontWeight: 600 }}>{w.latest == null ? '–' : Math.round(w.latest)}</span>
+              <button className="dbtn sm" onClick={() => onPractice(w.topic)}>Practice</button>
+            </div>
+          )) : <Empty icon={CircleCheck} title="No weak topics">Nothing came up weak in your finished interviews.</Empty>}
+        </Card>
+        <Card className="c-4" title="This week" sub={week.this_week >= week.weekly_goal ? `Goal met: ${week.this_week} interviews (goal ${week.weekly_goal})` : `${week.this_week} of ${week.weekly_goal} interviews`}>
+          <WeekGoal done={week.this_week} goal={week.weekly_goal} />
+          <div style={{ marginTop: 16 }}>
+            <Heatmap days={d.activity} />
+          </div>
+          <div className="legend" style={{ marginTop: 10, justifyContent: 'space-between' }}>
+            <span>12 weeks</span><span>{d.activity.reduce((a, x) => a + x.count, 0)} interviews</span>
+          </div>
+        </Card>
+        <Card className="c-3" title="Latest" sub={d.history[0] ? fmtAgo(d.history[0].completed_at || d.history[0].created_at) : ''}>
+          {d.history.slice(0, 4).map(h => (
+            <button key={h.id} className="lrow" onClick={() => onReplay(h.id)}
+              style={{ width: '100%', background: 'none', border: 0, borderBottom: '1px solid var(--d-line)', color: 'inherit', font: 'inherit', cursor: 'pointer', textAlign: 'left' }}>
+              <span className="l"><StatusDot h={h} pass={d.pass_mark} /><span>{h.role || 'Interview'}</span></span>
+              <b>{h.status === 'completed' ? Math.round(h.overall) : '…'}</b>
+            </button>
+          ))}
+          <button className="dsh-link" style={{ marginTop: 8 }} onClick={() => go('history')}>All interviews <ChevronRight size={13} style={{ verticalAlign: -2 }} /></button>
+        </Card>
       </div>
     </div>
   )
+}
 
-  const sessions    = data?.all_sessions || []
-  const latest      = data?.latest_session
-  const topicScores = latest?.topic_scores || {}
-  const radarData   = Object.entries(topicScores).map(([topic, score]) => ({
-    topic: topic.slice(0, 12), score: Math.round(score),
-  }))
-  const historyData = sessions.slice(0, 10).reverse().map((s, i) => ({
-    attempt: i + 1, score: Math.round(s.overall_score),
-  }))
-
-  const figures = [
-    { label: 'Interviews taken', value: data?.total_sessions || 0, icon: ClipboardList },
-    { label: 'Best score',       value: Math.round(data?.best_score || 0), icon: Trophy },
-    { label: 'Average score',    value: Math.round(data?.average_score || 0), icon: Gauge },
-    { label: 'Weak topics now',  value: latest?.weak_topics?.length || 0, icon: Target },
-  ]
-  const firstName = user?.full_name?.split(' ')[0]
-
+function WeekGoal({ done, goal }) {
   return (
-    <>
-    <div className="page-wrapper dash">
-      <div className="flex-between page-head" style={{ flexWrap: 'wrap', gap: 16, alignItems: 'flex-end' }}>
-        <div>
-          <h1>{firstName ? `Hello, ${firstName}` : 'Your dashboard'}</h1>
-          <p>
-            {sessions.length
-              ? 'How your mock interviews have gone so far.'
-              : 'You haven’t taken a mock interview yet.'}
-          </p>
+    <div style={{ display: 'flex', gap: 6 }} role="img" aria-label={`${done} of ${goal} interviews this week`}>
+      {Array.from({ length: goal }).map((_, i) => (
+        <div key={i} style={{ flex: 1, height: 30, borderRadius: 10, border: '1px solid var(--d-line-2)', background: i < done ? '#E4E6EE' : 'transparent', display: 'grid', placeItems: 'center', color: i < done ? '#0a0a0c' : 'var(--d-dim)' }}>
+          {i < done ? <CircleCheck size={15} /> : <span style={{ fontSize: 12 }}>{i + 1}</span>}
         </div>
-        <Link to="/upload" className="btn btn-primary btn-arrow"><Plus size={16} /> New interview</Link>
+      ))}
+    </div>
+  )
+}
+
+function StatusDot({ h, pass }) {
+  const c = h.status !== 'completed' ? '#6E6E78' : h.overall >= pass ? OK : '#FF7A6E'
+  return <i style={{ background: c }} />
+}
+
+/* ── Rounds ───────────────────────────────────────────────── */
+
+function Rounds({ d, onReplay }) {
+  const [focus, setFocus] = useState(null)
+  const shown = focus ? d.rounds.filter(r => r.key === focus) : d.rounds.filter(r => r.history.length)
+  const series = (shown.length ? shown : d.rounds).map(r => ({ key: r.key, label: r.label, color: ROUND_COLORS[r.key] }))
+  return (
+    <div style={{ display: 'grid', gap: 16 }}>
+      <div className="dsh-grid">
+        {d.rounds.map(r => (
+          <button key={r.key} type="button" className="dsh-card rnd c-4"
+            onClick={() => setFocus(focus === r.key ? null : r.key)} aria-pressed={focus === r.key}
+            style={{ textAlign: 'left', font: 'inherit', color: 'inherit', cursor: 'pointer', borderColor: focus === r.key ? '#5c5c66' : undefined }}>
+            <div className="rnd-h"><span>{r.label}</span>{r.history.length ? <Delta value={r.delta} /> : <span className="chip">no data</span>}</div>
+            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
+              <div className="rnd-v">{r.last == null ? '–' : Math.round(r.last)}<small> / 100</small></div>
+              <Spark values={r.history} color={ROUND_COLORS[r.key]} />
+            </div>
+            <div className="kpi-note">best {r.best == null ? '–' : Math.round(r.best)} · {r.history.length} attempt{r.history.length === 1 ? '' : 's'}</div>
+          </button>
+        ))}
       </div>
+      <Card title={focus ? d.rounds.find(r => r.key === focus)?.label + ' over time' : 'Every round over time'}
+        sub="Tap a round above to isolate it. Click the chart to open that interview."
+        action={focus && <button className="dsh-link" onClick={() => setFocus(null)}>Show all</button>}>
+        <Lines data={d.timeline.map((t, i) => ({ ...t, label: `#${i + 1}` }))} series={series} area={series.length === 1}
+          mark={d.pass_mark} markLabel={`pass ${Math.round(d.pass_mark)}`} height={280}
+          xLabel={(t, i, full) => (full ? `${fmtDate(t.date)} · ${t.role}` : t.label)}
+          onPoint={(t) => onReplay(t.id)} ariaLabel="Round scores per interview" />
+        <div className="legend" style={{ marginTop: 12 }}>
+          {series.map(s => <span key={s.key}><i style={{ background: s.color }} />{s.label}</span>)}
+        </div>
+      </Card>
+    </div>
+  )
+}
 
-      {sessions.length === 0 ? (
-        <Reveal className="sheet glass empty-hero" style={{ maxWidth: 820 }}>
-          <div className="empty-orb" aria-hidden="true">
-            <div className="empty-orb-cube">
-              <span><FileText size={26} strokeWidth={1.5} /></span><span /><span /><span /><span /><span />
-            </div>
-          </div>
-          <div>
-            <h2 style={{ marginBottom: 10 }}>Start with your resume</h2>
-            <p style={{ marginBottom: 24, maxWidth: '52ch' }}>
-              Upload a PDF and pick the role you’re preparing for. You’ll answer 37 questions
-              and get a marked report with a study plan at the end.
-            </p>
-            <Link to="/upload" className="btn btn-primary btn-arrow">Upload resume <ArrowRight size={16} /></Link>
-          </div>
-        </Reveal>
-      ) : (
-        <>
-          <Stagger className="figures has-cards margin-b-8" gap={0.07}>
-            {figures.map(f => {
-              const Icon = f.icon
-              return (
-                <StaggerItem key={f.label} style={{ display: 'flex' }}>
-                  <Tilt className="figure" max={6} style={{ flex: 1 }}>
-                    <div className="figure-head">
-                      <div className="label">{f.label}</div>
-                      <span className="icon-chip"><Icon size={16} strokeWidth={1.75} /></span>
-                    </div>
-                    <CountUp value={f.value} className="figure-value" style={{ display: 'block' }} />
-                  </Tilt>
-                </StaggerItem>
-              )
-            })}
-          </Stagger>
+/* ── Skills + voice ───────────────────────────────────────── */
 
-          <div className="grid-7-5 margin-b-8">
-            {latest && (
-              <Reveal className="sheet glass">
-                <div className="section-header">
-                  <h2 className="section-title"><Activity size={17} /> Latest interview</h2>
-                  <Link to={`/results/${latest.session_id}`} className="btn btn-secondary btn-sm">View report</Link>
-                </div>
-                <p className="voice" style={{ fontSize: '1.25rem', lineHeight: 1.3, marginBottom: 20, maxWidth: '30ch' }}>
-                  {verdictLine(latest.overall_score)}
-                </p>
-                <div style={{ display: 'flex', gap: 28, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-                  <div>
-                    <CountUp value={Math.round(latest.overall_score)} className="figure-value" style={{ fontSize: '3rem', lineHeight: 1, display: 'block' }} />
-                    <div className="label">out of 100</div>
-                  </div>
-                  <div style={{ flex: 1, minWidth: 180 }}>
-                    <div style={{ fontWeight: 600 }}>{latest.job_role}</div>
-                    <div className="text-secondary" style={{ fontSize: '0.92rem' }}>{fmtDate(latest.created_at)}</div>
-                  </div>
-                </div>
-                {latest.weak_topics?.length > 0 && (
-                  <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid var(--line)' }}>
-                    <div className="label" style={{ marginBottom: 8 }}>Work on next</div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                      {latest.weak_topics.slice(0, 3).map(t => <span key={t} className="hl">{t}</span>)}
-                    </div>
-                  </div>
-                )}
-              </Reveal>
-            )}
-
-            {radarData.length > 0 && (
-              <Reveal className="sheet glass" delay={0.08}>
-                <h2 className="section-title margin-b-4"><RadarIcon size={17} /> Scores by topic</h2>
-                <ResponsiveContainer width="100%" height={230}>
-                  <RadarChart data={radarData}>
-                    <PolarGrid stroke="#30333A" />
-                    <PolarAngleAxis dataKey="topic" tick={{ fill: '#A3A3AD', fontSize: 12 }} />
-                    <Radar name="Score" dataKey="score" stroke="#ECECF1" strokeWidth={2} fill="#D4D4DA" fillOpacity={0.22} />
-                  </RadarChart>
-                </ResponsiveContainer>
-              </Reveal>
-            )}
-          </div>
-
-          {historyData.length > 1 && (
-            <Reveal className="sheet glass margin-b-8">
-              <h2 className="section-title margin-b-4"><TrendingUp size={17} /> Score over time</h2>
-              <ResponsiveContainer width="100%" height={220}>
-                <AreaChart data={historyData} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
-                  <XAxis
-                    dataKey="attempt"
-                    tick={{ fill: '#7C7C86', fontSize: 12 }}
-                    axisLine={{ stroke: '#30333A' }}
-                    tickLine={false}
-                    tickFormatter={(v) => `#${v}`}
-                  />
-                  <Tooltip
-                    contentStyle={{ background: '#181A1F', border: '1px solid #30333A', borderRadius: 8, fontSize: 13, color: '#F5F5F4' }}
-                    itemStyle={{ color: '#fff' }}
-                    labelFormatter={(v) => `Interview ${v}`}
-                  />
-                  <Area
-                    type="linear" dataKey="score" stroke="#ECECF1" fill="#D4D4DA" fillOpacity={0.1} strokeWidth={2}
-                    dot={{ r: 3, fill: '#ECECF1', strokeWidth: 0 }}
-                    activeDot={{ r: 6, fill: '#F4F4F6', stroke: '#000000', strokeWidth: 2 }}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </Reveal>
-          )}
-
-          <Reveal className="sheet glass">
-            <div className="section-header">
-              <h2 className="section-title"><History size={17} /> All interviews</h2>
-              <span className="label">{sessions.length} total</span>
-            </div>
-            <div className="history-head" aria-hidden="true">
-              <span>Role</span><span>Date</span><span>Status</span><span style={{ textAlign: 'right' }}>Score</span><span />
-            </div>
-            <div className="rows">
-              {sessions.slice(0, 8).map(s => (
-                <button
-                  key={s.session_id}
-                  type="button"
-                  className="row history-row"
-                  onClick={() => navigate(`/results/${s.session_id}`)}
-                >
-                  <span style={{ fontWeight: 600 }}>{s.job_role}</span>
-                  <span className="text-secondary">{fmtDate(s.created_at)}</span>
-                  <span>
-                    <span className={`badge ${s.status === 'completed' ? 'badge-success' : 'badge-warning'}`}>
-                      {s.status === 'completed' ? 'Completed' : 'In progress'}
-                    </span>
+function Skills({ d }) {
+  const v = d.voice
+  const voiceRows = [
+    { label: 'Confidence', value: v.confidence, unit: '/100', max: 100, hint: 'How steady and sure you sounded.' },
+    { label: 'Pace', value: v.pace_wpm, unit: ' wpm', max: 200, hint: '120–160 words a minute is easy to follow.' },
+    { label: 'Filler words', value: v.fillers, unit: ' per answer', max: 15, hint: 'Um, uh, like. Fewer is better.', invert: true },
+    { label: 'Pitch variation', value: v.pitch_variation, unit: '', max: 100, hint: 'A flat voice sounds unsure; some movement helps.' },
+    { label: 'Pauses', value: v.pauses, unit: '', max: 1, hint: 'Share of the answer spent silent.', invert: true },
+  ]
+  const best = [...d.radar].sort((a, b) => b.latest - a.latest)
+  return (
+    <div className="dsh-grid">
+      <Card className="c-7" title="Skill radar" sub="Latest interview (silver) against your average (dashed)">
+        {d.radar.length ? (
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(160px, 220px)', gap: 20, alignItems: 'center' }} className="radar-split">
+            <Radar axes={d.radar} size={300} />
+            <div>
+              {best.map(a => (
+                <div key={a.skill} className="lrow">
+                  <span className="l"><span>{a.skill}</span></span>
+                  <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <b>{Math.round(a.latest)}</b><Delta value={a.latest - a.average} digits={0} />
                   </span>
-                  <span className="tabular" style={{ textAlign: 'right', fontWeight: 650 }}>{Math.round(s.overall_score)}</span>
-                  <ChevronRight size={16} className="text-muted" />
-                </button>
+                </div>
               ))}
             </div>
-          </Reveal>
+          </div>
+        ) : <Empty>Finish an interview to see your skill shape.</Empty>}
+      </Card>
+      <Card className="c-5" title="Voice" sub={v.samples ? `From ${v.samples} recorded answer${v.samples === 1 ? '' : 's'}` : 'From your spoken answers'}>
+        {v.samples ? voiceRows.map(r => (
+          <div key={r.label} style={{ padding: '10px 0', borderBottom: '1px solid var(--d-line)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: '0.86rem' }}>
+              <span>{r.label}</span><b>{r.value == null ? '–' : (r.max === 1 ? Math.round(r.value * 100) + '%' : Math.round(r.value) + r.unit)}</b>
+            </div>
+            <div style={{ margin: '8px 0 6px' }}><Meter value={r.value ?? 0} max={r.max} /></div>
+            <div className="kpi-note">{r.hint}</div>
+          </div>
+        )) : (
+          <Empty icon={Mic} title="No voice data yet">
+            {v.latest_confidence ? `Your last confidence score was ${Math.round(v.latest_confidence)}. ` : ''}
+            Answer the spoken questions out loud with your microphone on, and pace, fillers and pauses will show up here.
+          </Empty>
+        )}
+      </Card>
+    </div>
+  )
+}
+
+/* ── Practice ─────────────────────────────────────────────── */
+
+function Practice({ d, onPractice, navigate }) {
+  const [open, setOpen] = useState(d.weak_topics[0]?.topic || null)
+  const latestDone = d.history.find(h => h.status === 'completed')
+  if (!d.weak_topics.length) return <Card><Empty icon={CircleCheck} title="Nothing to fix right now">No topic came up weak in your finished interviews.</Empty></Card>
+  return (
+    <div className="dsh-grid">
+      <Card className="c-5" title="Weak topics" sub="Lowest latest score first">
+        {d.weak_topics.map(w => (
+          <button key={w.topic} type="button" className="lrow" onClick={() => setOpen(w.topic)} aria-pressed={open === w.topic}
+            style={{ width: '100%', background: open === w.topic ? 'rgba(255,255,255,0.03)' : 'none', border: 0, borderBottom: '1px solid var(--d-line)', color: 'inherit', font: 'inherit', cursor: 'pointer', textAlign: 'left', padding: '12px 8px', borderRadius: 10 }}>
+            <span className="l"><span>{w.topic}</span></span>
+            <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              {w.trend != null && Math.round(w.trend) !== 0 && <Delta value={w.trend} digits={0} />}
+              <b style={{ width: 28, textAlign: 'right' }}>{w.latest == null ? '–' : Math.round(w.latest)}</b>
+            </span>
+          </button>
+        ))}
+      </Card>
+      <div className="c-7">
+        {d.weak_topics.filter(w => w.topic === open).map(w => (
+          <Card key={w.topic} title={w.topic} sub={`Came up weak in ${w.weak_count} interview${w.weak_count === 1 ? '' : 's'}`}
+            action={<button className="dbtn pri" onClick={() => onPractice(w.topic)}><Play size={13} fill="currentColor" /> Practice</button>}>
+            <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', marginBottom: 16 }}>
+              <Stat label="Latest" value={w.latest == null ? '–' : Math.round(w.latest)} />
+              <Stat label="First" value={w.first == null ? '–' : Math.round(w.first)} />
+              <Stat label="Change" value={w.trend == null ? '–' : (w.trend > 0 ? '+' : '') + Math.round(w.trend)} />
+            </div>
+            {w.missed_keywords.length > 0 && (
+              <>
+                <h3 style={{ fontSize: '0.86rem', fontWeight: 600, marginBottom: 8 }}>Ideas you missed</h3>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 }}>
+                  {w.missed_keywords.map(k => <span key={k} className="chip">{k}</span>)}
+                </div>
+              </>
+            )}
+            {w.sample_questions.length > 0 && (
+              <>
+                <h3 style={{ fontSize: '0.86rem', fontWeight: 600, marginBottom: 6 }}>Questions you found hard</h3>
+                {w.sample_questions.map((q, i) => <p key={i} className="lrow" style={{ color: 'var(--d-muted)' }}>{q}</p>)}
+              </>
+            )}
+            {latestDone && (
+              <button className="dbtn" style={{ marginTop: 16 }} onClick={() => navigate(`/roadmap/${latestDone.id}`)}><BookOpen size={14} /> Open your study roadmap</button>
+            )}
+          </Card>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+const Stat = ({ label, value }) => (
+  <div><div className="kpi-note">{label}</div><div style={{ fontSize: '1.5rem', fontWeight: 600, letterSpacing: '-0.03em' }}>{value}</div></div>
+)
+
+/* ── History ──────────────────────────────────────────────── */
+
+function HistoryView({ d, onReplay, filter }) {
+  const [status, setStatus] = useState('all')
+  const rows = useMemo(() => d.history.filter(h =>
+    (status === 'all' || (status === 'passed' ? h.passed : status === 'open' ? h.status !== 'completed' : h.passed === false)) &&
+    (!filter || (h.role || '').toLowerCase().includes(filter.toLowerCase()))
+  ), [d.history, status, filter])
+  const bars = d.timeline.slice(-20).map((t, i) => ({ label: fmtDate(t.date), value: Math.round(t.overall), tip: t.role, id: t.id }))
+  return (
+    <div style={{ display: 'grid', gap: 16 }}>
+      <Card title="Scores by interview" sub="The hatched bar is your best. Click a bar to open it.">
+        <Bars data={bars} height={200} onBar={(b) => onReplay(b.id)} ariaLabel="Overall score per interview" />
+      </Card>
+      <Card title="All interviews" sub={`${rows.length} shown`}
+        action={<div className="seg" role="group" aria-label="Filter">
+          {[['all', 'All'], ['passed', 'Passed'], ['failed', 'Below pass'], ['open', 'Unfinished']].map(([k, l]) => (
+            <button key={k} type="button" aria-pressed={status === k} onClick={() => setStatus(k)}>{l}</button>
+          ))}
+        </div>}>
+        {rows.length ? (
+          <div className="dtable-wrap">
+            <table className="dtable">
+              <thead><tr><th>Date</th><th>Role</th><th>Status</th><th className="num">Answered</th><th className="num">Score</th><th>Weak topics</th><th /></tr></thead>
+              <tbody>
+                {rows.map(h => (
+                  <tr key={h.id} className="click" tabIndex={0} onClick={() => onReplay(h.id)} onKeyDown={e => e.key === 'Enter' && onReplay(h.id)}>
+                    <td className="muted">{fmtDate(h.created_at, { day: 'numeric', month: 'short', year: 'numeric' })}</td>
+                    <td>{h.role || '–'}</td>
+                    <td>{h.status !== 'completed' ? <span className="chip"><Clock3 size={11} /> unfinished</span> : h.passed ? <span className="chip up"><CircleCheck size={11} /> passed</span> : <span className="chip down"><CircleX size={11} /> below pass</span>}</td>
+                    <td className="num">{h.answered}</td>
+                    <td className="num"><b>{h.status === 'completed' ? Math.round(h.overall) : '–'}</b></td>
+                    <td className="muted" style={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.weak_topics.join(', ') || '–'}</td>
+                    <td><ChevronRight size={15} color="#75757f" /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <Empty>No interviews match this filter.</Empty>}
+      </Card>
+    </div>
+  )
+}
+
+/* ── Replay drawer: answer by answer ──────────────────────── */
+
+function ReplayDrawer({ id, onClose, navigate }) {
+  const [s, setS] = useState(null)
+  const [err, setErr] = useState(null)
+  useEffect(() => {
+    if (!id) return
+    setS(null); setErr(null)
+    interviewAPI.getSession(id).then(setS).catch(e => setErr(e.message))
+  }, [id])
+  const answers = s?.answers || []
+  const done = s?.status === 'completed'
+  return (
+    <Drawer open={!!id} onClose={onClose} label="Interview replay">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 18 }}>
+        <div>
+          <h2>{s?.job_role || 'Interview'}</h2>
+          <div className="kpi-note" style={{ marginTop: 4 }}>{s ? fmtDate(s.created_at, { day: 'numeric', month: 'long', year: 'numeric' }) : ' '}</div>
+        </div>
+        <button className="dbtn sm" onClick={onClose}>Close</button>
+      </div>
+      {err ? <Empty title="Couldn’t open this interview">{err}</Empty> : !s ? (
+        <div style={{ display: 'grid', gap: 10 }}>{[0, 1, 2, 3].map(i => <div key={i} className="dsk" style={{ height: 70 }} />)}</div>
+      ) : (
+        <>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
+            {done
+              ? <button className="dbtn pri" onClick={() => navigate(`/results/${id}`)}>Full results <ArrowRight size={14} /></button>
+              : <button className="dbtn pri" onClick={() => navigate(`/interview/${id}`)}>Resume interview <ArrowRight size={14} /></button>}
+            {done && <button className="dbtn" onClick={() => navigate(`/roadmap/${id}`)}><BookOpen size={14} /> Roadmap</button>}
+          </div>
+          <h3 style={{ fontSize: '0.9rem', fontWeight: 600, marginBottom: 8 }}>Answer by answer</h3>
+          {answers.length ? answers.map((a, i) => {
+            const sc = a.composite_score ?? a.score
+            const ok = a.is_correct === true || (a.is_correct == null && sc != null && sc >= 6)
+            return (
+              <details key={i} className="lrow" style={{ display: 'block' }}>
+                <summary style={{ display: 'flex', justifyContent: 'space-between', gap: 10, cursor: 'pointer', listStyle: 'none' }}>
+                  <span className="l" style={{ minWidth: 0 }}>
+                    <i style={{ background: a.is_correct == null && sc == null ? '#6E6E78' : ok ? OK : '#FF7A6E' }} />
+                    <span>{a.question_text || `Question ${i + 1}`}</span>
+                  </span>
+                  <b>{sc == null ? '' : a.is_correct != null ? (a.is_correct ? 'Correct' : 'Wrong') : `${Math.round(sc * 10) / 10}/10`}</b>
+                </summary>
+                <div style={{ color: 'var(--d-muted)', fontSize: '0.84rem', padding: '10px 0 4px 16px', whiteSpace: 'pre-wrap' }}>
+                  {a.answer_text || a.selected_option || <i>No answer given</i>}
+                </div>
+              </details>
+            )
+          }) : <Empty>No answers recorded for this interview.</Empty>}
         </>
       )}
-    </div>
-    </>
+    </Drawer>
   )
 }

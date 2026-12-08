@@ -53,6 +53,11 @@ class Settings(BaseSettings):
     THRESHOLD_NEEDS_IMPROVEMENT: float = 75.0
 
     # ── Interview ─────────────────────────────────────────────────────────────
+    # ── Roles ──
+    # Accounts with these emails (comma-separated in .env) sign in as admins.
+    # Admins can also promote other accounts from the admin dashboard.
+    ADMIN_EMAILS: str = ""
+
     MAX_QUESTIONS_PER_SESSION: int = 15
     MAX_RESUME_SIZE_MB: float = 10.0
     ALLOWED_RESUME_TYPES: List[str] = ["application/pdf"]

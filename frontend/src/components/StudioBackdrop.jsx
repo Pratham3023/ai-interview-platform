@@ -8,7 +8,9 @@ import React, { useEffect, useRef } from 'react'
  *
  * Built to be cheap: the shafts and grain are plain CSS layers (painted once,
  * swayed on the compositor), and the dust is ~150 sprites on a 2D canvas at
- * 30fps and device-pixel-ratio 1. Reduced motion paints one still frame.
+ * the display's refresh rate (motion is scaled by frame time, so 60, 120 and
+ * 144Hz screens drift at the same speed) and device-pixel-ratio 1.
+ * Reduced motion paints one still frame.
  */
 
 // shafts: apex x (share of width), apex y (px above the top), tilt and half-width in degrees
@@ -76,14 +78,14 @@ export default function StudioBackdrop({ reduced = false, paused = false }) {
       return Math.min(1, L)
     }
 
-    const draw = (t, still = false) => {
+    const draw = (t, still = false, f = 1) => {
       ctx.clearRect(0, 0, w, h)
       const sy = window.scrollY
       for (const m of motes) {
         if (!still) {
-          m.ph += 0.01 * m.fq
-          m.x += m.vx + Math.sin(m.ph) * 0.08 * (0.4 + m.z)
-          m.y += m.vy * (0.4 + m.z) + Math.cos(m.ph * 0.7) * 0.05
+          m.ph += 0.01 * m.fq * f
+          m.x += (m.vx + Math.sin(m.ph) * 0.08 * (0.4 + m.z)) * f
+          m.y += (m.vy * (0.4 + m.z) + Math.cos(m.ph * 0.7) * 0.05) * f
           if (m.y < -40) { m.y = h + 40; m.x = Math.random() * w }
           if (m.x < -40) m.x = w + 40; else if (m.x > w + 40) m.x = -40
         }
@@ -117,9 +119,11 @@ export default function StudioBackdrop({ reduced = false, paused = false }) {
     let raf = 0, last = 0
     const loop = (t) => {
       raf = requestAnimationFrame(loop)
-      if (document.hidden || pausedRef.current || t - last < 1000 / 30) return
+      if (document.hidden || pausedRef.current) { last = 0; return }
+      // f: frames' worth of motion at the original 30fps tuning
+      const f = last ? Math.min(3, (t - last) / (1000 / 30)) : 1
       last = t
-      draw(t)
+      draw(t, false, f)
     }
     raf = requestAnimationFrame(loop)
     return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', onResize) }

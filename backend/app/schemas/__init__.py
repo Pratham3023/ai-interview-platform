@@ -21,6 +21,7 @@ class TokenResponse(BaseModel):
     user_id: str
     full_name: str
     email: str
+    role: str = "user"
 
 
 class UserResponse(BaseModel):
@@ -28,6 +29,7 @@ class UserResponse(BaseModel):
     email: str
     full_name: str
     created_at: datetime
+    role: str = "user"
 
 
 # ── Resume ────────────────────────────────────────────────────────────────────

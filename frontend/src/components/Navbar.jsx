@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { LogOut, Search, LayoutDashboard, PlusCircle } from 'lucide-react'
-import { useAuth } from '../context/AuthContext'
+import { LogOut, Search, LayoutDashboard, PlusCircle, ShieldCheck } from 'lucide-react'
+import { useAuth, homeFor } from '../context/AuthContext'
 import { Wordmark } from './Marks'
 import { MotionToggle } from './Motion'
 
@@ -25,12 +25,13 @@ export default function Navbar({ onOpenCommand }) {
   const navLinks = [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/upload',    label: 'New interview', icon: PlusCircle },
+    ...(user?.role === 'admin' ? [{ to: '/admin', label: 'Admin', icon: ShieldCheck }] : []),
   ]
 
   return (
     <nav className={'navbar' + (scrolled ? ' is-scrolled' : '')} aria-label="Main">
       <div className="navbar-inner">
-        <Wordmark to="/dashboard" />
+        <Wordmark to={homeFor(user)} />
 
         <div className="navbar-links">
           {navLinks.map(({ to, label, icon: Icon }) => (

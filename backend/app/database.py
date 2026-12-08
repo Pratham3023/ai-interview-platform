@@ -24,7 +24,7 @@ _redis = None
 _is_mock_mongo = False
 _is_mock_redis = False
 
-COLLECTIONS_TO_PERSIST = ["users", "resumes", "sessions", "feedbacks", "roadmaps"]
+COLLECTIONS_TO_PERSIST = ["users", "resumes", "sessions", "feedbacks", "roadmaps", "questions", "app_settings"]
 STORAGE_PATH = Path(__file__).resolve().parent.parent / "data" / "local_storage.pkl"
 
 

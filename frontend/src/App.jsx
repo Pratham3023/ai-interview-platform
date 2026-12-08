@@ -1,7 +1,7 @@
 import React, { Suspense, lazy } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
-import { AuthProvider, useAuth } from './context/AuthContext'
+import { AuthProvider, useAuth, homeFor } from './context/AuthContext'
 import { MotionPrefProvider } from './context/MotionPref'
 
 // Lazy loaded Pages
@@ -9,6 +9,7 @@ const Landing = lazy(() => import('./pages/Landing'))
 const Login = lazy(() => import('./pages/Login'))
 const Register = lazy(() => import('./pages/Register'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'))
 const ResumeUpload = lazy(() => import('./pages/ResumeUpload'))
 const InterviewSetup = lazy(() => import('./pages/InterviewSetup'))
 const InterviewSession = lazy(() => import('./pages/InterviewSession'))
@@ -24,6 +25,8 @@ import Backdrop from './components/Backdrop'
 
 // These pages draw their own animated backdrop; every other page gets the shared one.
 const OWN_BACKDROP = new Set(['/', '/login', '/register'])
+// The dashboards carry their own framed shell with a sidebar, so they skip the global navbar and backdrop.
+const isDashShell = (path) => path === '/dashboard' || path === '/admin' || path.startsWith('/admin/')
 
 function ProtectedRoute({ children }) {
   const { user } = useAuth()
@@ -32,7 +35,13 @@ function ProtectedRoute({ children }) {
 
 function PublicRoute({ children }) {
   const { user } = useAuth()
-  return user ? <Navigate to="/dashboard" replace /> : children
+  return user ? <Navigate to={homeFor(user)} replace /> : children
+}
+
+function AdminRoute({ children }) {
+  const { user } = useAuth()
+  if (!user) return <Navigate to="/login" replace />
+  return user.role === 'admin' ? children : <Navigate to="/dashboard" replace />
 }
 
 function AppRoutes() {
@@ -53,13 +62,14 @@ function AppRoutes() {
   }, [])
   
   const isInterview = location.pathname.startsWith('/interview/')
-  const sharedBackdrop = !OWN_BACKDROP.has(location.pathname)
+  const dashShell = isDashShell(location.pathname)
+  const sharedBackdrop = !OWN_BACKDROP.has(location.pathname) && !dashShell
 
   return (
     <>
       {sharedBackdrop && <Backdrop />}
       <div className={sharedBackdrop ? 'app-shell' : undefined}>
-      {user && !isInterview && <Navbar onOpenCommand={() => setCmdOpen(true)} />}
+      {user && !isInterview && !dashShell && <Navbar onOpenCommand={() => setCmdOpen(true)} />}
       <CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} />
 
       <Suspense fallback={
@@ -72,11 +82,13 @@ function AppRoutes() {
           </div>
         </div>
       }>
-        <Routes location={location} key={location.pathname}>
+        <Routes location={location} key={location.pathname.startsWith('/admin') ? '/admin' : location.pathname}>
           <Route path="/" element={<Landing onOpenCommand={() => setCmdOpen(true)} />} />
           <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
           <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
           <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+          <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
+          <Route path="/admin/:section" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
           <Route path="/upload" element={<ProtectedRoute><ResumeUpload /></ProtectedRoute>} />
           <Route path="/interview/setup/:resumeId" element={<ProtectedRoute><InterviewSetup /></ProtectedRoute>} />
           <Route path="/interview/:sessionId" element={<ProtectedRoute><InterviewSession /></ProtectedRoute>} />

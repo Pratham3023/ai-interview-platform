@@ -85,6 +85,7 @@ export const interviewAPI = {
   submitBatchAnswers: (data) => api.post('/api/interview/batch-answers', data),
   sectionTimeout: (data) => api.post('/api/interview/section-timeout', data),
   getSession: (sessionId) => api.get(`/api/interview/${sessionId}`),
+  resumeSession: (sessionId) => api.get(`/api/interview/${sessionId}/resume`),
   listSessions: () => api.get('/api/interview'),
 }
 

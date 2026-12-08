@@ -57,7 +57,6 @@ export default function Dashboard() {
 
   return (
     <>
-    <div className="ambient" aria-hidden="true"><span /><span /><span /></div>
     <div className="page-wrapper dash">
       <div className="flex-between page-head" style={{ flexWrap: 'wrap', gap: 16, alignItems: 'flex-end' }}>
         <div>
@@ -75,7 +74,7 @@ export default function Dashboard() {
         <div className="sheet glass" style={{ padding: '44px 40px', maxWidth: 640 }}>
           <h2 style={{ marginBottom: 10 }}>Start with your resume</h2>
           <p style={{ marginBottom: 24, maxWidth: '52ch' }}>
-            Upload a PDF and pick the role you’re preparing for. You’ll answer 35 questions
+            Upload a PDF and pick the role you’re preparing for. You’ll answer 37 questions
             and get a marked report with a study plan at the end.
           </p>
           <Link to="/upload" className="btn btn-primary">Upload resume</Link>

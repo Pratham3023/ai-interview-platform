@@ -45,6 +45,15 @@ function getLangName(langId) {
   return LANGUAGE_IDS.find(l => l.id === langId)?.lang || 'python'
 }
 
+const DEFAULT_CODE = '# Write your solution here\n'
+
+// ── Draft saved in the browser, so a page refresh keeps the candidate's work ──
+// { phase, currentQId, answers: {questionId: {selectedOption, answer, code, langId, codeResult}}, adaptiveDraft: {id, text} }
+const draftKey = (sessionId) => `interview-draft:${sessionId}`
+function readDraft(sessionId) {
+  try { return JSON.parse(localStorage.getItem(draftKey(sessionId))) || null } catch { return null }
+}
+
 // ── Memoized Editor ────────────────────────────────────────────────────────────
 const MemoizedEditor = memo(({ code, langId, onChange }) => (
   <div style={{ borderRadius: 6, overflow: 'hidden', marginBottom: 16, border: '1px solid var(--rule)' }}>
@@ -72,7 +81,10 @@ export default function InterviewSession() {
   const [sectionTimeLimits, setSectionTimeLimits] = useState(routeState?.sectionTimeLimits || {})
 
   // Local answer state keyed by question_id
-  const [localAnswers, setLocalAnswers]   = useState({})
+  const [localAnswers, setLocalAnswers]   = useState(() => readDraft(sessionId)?.answers || {})
+  // False until the page has re-synced with the server (after a refresh, or on first load).
+  // The section timer and auto-submit stay off until then.
+  const [restored, setRestored]           = useState(false)
 
   // Current question inputs
   const [selectedOption, setSelectedOption] = useState('')
@@ -96,35 +108,96 @@ export default function InterviewSession() {
   // ── Block Browser Back Button ────────────────────────────────────────────────
   useEffect(() => {
     const handlePopState = () => {
-      window.history.pushState(null, '', window.location.pathname)
+      // Keep the router's history state (it holds the questions) so a reload still has it
+      window.history.pushState(window.history.state, '', window.location.pathname)
       toast.error("Back navigation is disabled during the interview.")
     }
-    window.history.pushState(null, '', window.location.pathname)
+    window.history.pushState(window.history.state, '', window.location.pathname)
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
   }, [])
 
-  // ── Session Recovery on Refresh or Direct Navigation ───────────────────────
+  // ── Resume: re-sync with the server on load (fresh start, refresh or direct link) ──
+  // The server decides whether we're in MCQs, the deep-dive, coding or done.
+  // Aptitude → Role happens only in the browser, so that choice comes from the saved draft.
   useEffect(() => {
-    if ((!navigableQuestions || navigableQuestions.length === 0) && sessionId) {
-      interviewAPI.getSession(sessionId)
-        .then(data => {
-          if (data?.section_time_limits) setSectionTimeLimits(data.section_time_limits)
-          if (data?.all_navigable_questions && data.all_navigable_questions.length > 0) {
-            setNavigableQuestions(data.all_navigable_questions)
-            if (!currentQ) {
-              setCurrentQ(data.first_question || data.all_navigable_questions[0])
-            }
-          } else if (data?.current_question && !currentQ) {
-            setCurrentQ(data.current_question)
-          }
-        })
-        .catch(err => {
-          console.error('Failed to restore session:', err)
-        })
-    }
-  }, [sessionId, navigableQuestions, currentQ])
+    let cancelled = false
+    interviewAPI.resumeSession(sessionId)
+      .then(data => {
+        if (cancelled) return
+        if (data.status !== 'active') {
+          localStorage.removeItem(draftKey(sessionId))
+          navigate(`/results/${sessionId}`, { replace: true })
+          return
+        }
+        const draft = readDraft(sessionId) || {}
+        const answers = draft.answers || {}
+        const qs = data.all_navigable_questions || []
+        setNavigableQuestions(qs)
+        setSectionTimeLimits(data.section_time_limits || {})
+        setLocalAnswers(answers)
 
+        let phase = draft.phase === 'role_mcq' ? 'role_mcq' : 'aptitude_mcq'
+        if (data.phase === 'adaptive' && data.current_adaptive_question) phase = 'adaptive'
+        else if (data.phase === 'coding') phase = 'coding'
+        setSessionPhase(phase)
+
+        if (phase === 'adaptive') {
+          const q = data.current_adaptive_question
+          setAdaptiveQ(q)
+          setAdaptiveIdx(data.adaptive_index || 0)
+          setCurrentQ(q)
+          setPaletteOpen(false)
+          setSelectedOption('')
+          setAnswer(draft.adaptiveDraft?.id === q.id ? draft.adaptiveDraft.text || '' : '')
+        } else {
+          const inPhase = qs.filter(q => q.phase === phase)
+          const q = inPhase.find(x => x.id === draft.currentQId) || inPhase[0]
+          if (q) {
+            const saved = answers[q.id] || {}
+            setCurrentQ(q)
+            setSelectedOption(saved.selectedOption || '')
+            setAnswer(saved.answer || '')
+            setCode(saved.code || q.starter_code || DEFAULT_CODE)
+            setLangId(saved.langId || 71)
+            setCodeResult(saved.codeResult || null)
+          }
+        }
+        setRestored(true)
+      })
+      .catch(err => {
+        if (cancelled) return
+        if (routeState?.allNavigableQuestions?.length) {
+          // Just started and the resume call failed: carry on with what /start returned.
+          setRestored(true)
+          return
+        }
+        toast.error(err.message || 'This interview can no longer be resumed.')
+        navigate('/dashboard', { replace: true })
+      })
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId])
+
+  // ── Keep a draft of every answer in the browser (debounced) ─────────────────
+  useEffect(() => {
+    if (!restored || !currentQ) return undefined
+    const t = setTimeout(() => {
+      const answers = { ...localAnswers }
+      if (sessionPhase !== 'adaptive') {
+        answers[currentQ.id] = { selectedOption, answer, code, langId, codeResult }
+      }
+      try {
+        localStorage.setItem(draftKey(sessionId), JSON.stringify({
+          phase: sessionPhase,
+          currentQId: currentQ.id,
+          answers,
+          adaptiveDraft: sessionPhase === 'adaptive' ? { id: currentQ.id, text: answer } : null,
+        }))
+      } catch { /* storage full or blocked: the interview still works, just without the draft */ }
+    }, 400)
+    return () => clearTimeout(t)
+  }, [restored, sessionId, sessionPhase, currentQ, localAnswers, selectedOption, answer, code, langId, codeResult])
   // ── Speech Recognition ───────────────────────────────────────────────────────
 
   useEffect(() => {
@@ -160,8 +233,10 @@ export default function InterviewSession() {
   }
 
   useEffect(() => {
-    if (currentQ?.question && sessionPhase === 'adaptive') speakQuestion(currentQ.question)
-  }, [currentQ?.id, sessionPhase])
+    // Questions are read only when the candidate presses "Read aloud".
+    // Stop any reading in progress when the question changes or the page closes.
+    return () => { if ('speechSynthesis' in window) window.speechSynthesis.cancel() }
+  }, [currentQ?.id])
 
   // ── Save current answer to local map ─────────────────────────────────────────
 
@@ -218,6 +293,7 @@ export default function InterviewSession() {
 
   const finishInterview = (msg = 'Interview complete! Computing scores...') => {
     clearSectionTimers(sessionId)
+    localStorage.removeItem(draftKey(sessionId))
     toast.success(msg)
     scoringAPI.compute(sessionId).catch(e => console.warn('Pre-compute notice:', e))
     navigate(`/results/${sessionId}`)
@@ -280,7 +356,8 @@ export default function InterviewSession() {
   }
 
   const sectionLimit = sectionTimeLimits[sessionPhase] || 0
-  const timeRemaining = useSectionTimer(sessionId, sessionPhase, sectionLimit, handleSectionExpire)
+  // No timer (and no auto-submit) until the page knows which section it is really in
+  const timeRemaining = useSectionTimer(sessionId, sessionPhase, restored ? sectionLimit : 0, handleSectionExpire)
 
   // ── Batch submit ──────────────────────────────────────────────────────────────
 
@@ -412,7 +489,7 @@ export default function InterviewSession() {
 
   // ── Render ────────────────────────────────────────────────────────────────────
 
-  if (!currentQ) return (
+  if (!currentQ || !restored) return (
     <div className="page-wrapper-md" aria-busy="true" style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingTop: 80 }}>
       <div className="skeleton" style={{ width: '40%', height: 22 }} />
       <div className="skeleton" style={{ width: '90%', height: 30 }} />
@@ -704,7 +781,8 @@ export default function InterviewSession() {
                           
                         >
                           <span className="option-key" aria-hidden="true">{String.fromCharCode(65 + oi)}</span>
-                          <span style={{ lineHeight: 1.45, flex: 1 }}>{opt}</span>
+                          {/* options are stored as "A) text"; the letter is already shown in the key */}
+                          <span style={{ lineHeight: 1.45, flex: 1 }}>{String(opt).replace(/^\s*[A-D][).:]\s*/, '')}</span>
                         </button>
                       ))}
                     </div>

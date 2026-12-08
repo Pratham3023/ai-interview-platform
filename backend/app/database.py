@@ -124,7 +124,9 @@ async def _seed_questions_if_needed(db):
 
         for q in questions:
             if "_id" not in q:
-                q["_id"] = str(uuid.uuid4())
+                # Same text -> same id on every seed, so sessions that reference these
+                # questions still find them after the fallback database is re-seeded.
+                q["_id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, "interview-question:" + q.get("question", "")))
 
         await db.questions.insert_many(questions)
         logger.info("Successfully auto-seeded %d questions into database.", len(questions))

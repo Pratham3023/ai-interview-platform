@@ -19,6 +19,10 @@ const Terms = lazy(() => import('./pages/Terms'))
 // Layout
 import Navbar from './components/Navbar'
 import CommandPalette from './components/CommandPalette'
+import Backdrop from './components/Backdrop'
+
+// These pages draw their own animated backdrop; every other page gets the shared one.
+const OWN_BACKDROP = new Set(['/', '/login', '/register'])
 
 function ProtectedRoute({ children }) {
   const { user } = useAuth()
@@ -48,9 +52,12 @@ function AppRoutes() {
   }, [])
   
   const isInterview = location.pathname.startsWith('/interview/')
-  
+  const sharedBackdrop = !OWN_BACKDROP.has(location.pathname)
+
   return (
     <>
+      {sharedBackdrop && <Backdrop />}
+      <div className={sharedBackdrop ? 'app-shell' : undefined}>
       {user && !isInterview && <Navbar onOpenCommand={() => setCmdOpen(true)} />}
       <CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} />
 
@@ -79,6 +86,7 @@ function AppRoutes() {
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </Suspense>
+      </div>
     </>
   )
 }

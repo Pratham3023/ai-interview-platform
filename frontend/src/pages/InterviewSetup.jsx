@@ -111,6 +111,7 @@ export default function InterviewSetup() {
           <li><strong>15 aptitude questions.</strong> Multiple choice, any order.</li>
           <li><strong>15 role questions.</strong> Multiple choice on {finalRole || 'your chosen role'}.</li>
           <li><strong>5 follow-ups.</strong> Written answers, aimed at whatever you found hardest. You can speak instead of typing.</li>
+          <li><strong>2 coding problems.</strong> One easy, one medium, in Python. Graded on sample and hidden test cases.</li>
         </ol>
       </div>
 

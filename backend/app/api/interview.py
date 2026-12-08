@@ -121,12 +121,34 @@ def _role_to_category(job_role: str) -> str:
 # ── Redis helpers ──────────────────────────────────────────────────────────────
 
 async def _save_state(redis, session_id: str, state: Dict) -> None:
-    await redis.setex(f"session:{session_id}", settings.REDIS_SESSION_TTL, json.dumps(state))
+    raw = json.dumps(state)
+    await redis.setex(f"session:{session_id}", settings.REDIS_SESSION_TTL, raw)
+    # Mirror the state into the session document. Redis may be the in-memory
+    # fallback, which a backend restart wipes; the session document survives it.
+    try:
+        db = await get_mongo_db()
+        await db.sessions.update_one({"_id": session_id}, {"$set": {"live_state": raw}})
+    except Exception as e:
+        logger.warning("Could not mirror state for session %s: %s", session_id, e)
 
 
 async def _load_state(redis, session_id: str) -> Optional[Dict]:
     raw = await redis.get(f"session:{session_id}")
-    return json.loads(raw) if raw else None
+    if raw:
+        return json.loads(raw)
+    # Redis lost it (e.g. backend restart): restore from the session document.
+    try:
+        db = await get_mongo_db()
+        session = await db.sessions.find_one({"_id": session_id}, {"live_state": 1, "status": 1})
+    except Exception as e:
+        logger.warning("Could not read mirrored state for session %s: %s", session_id, e)
+        return None
+    if not session or not session.get("live_state") or session.get("status") != "active":
+        return None
+    raw = session["live_state"]
+    await redis.setex(f"session:{session_id}", settings.REDIS_SESSION_TTL, raw)
+    logger.info("Restored state for session %s from the session document", session_id)
+    return json.loads(raw)
 
 
 # ── Question builder helper ────────────────────────────────────────────────────
@@ -140,7 +162,7 @@ def _build_q_response(
 ) -> QuestionResponse:
     return QuestionResponse(
         id=q["_id"],
-        question=q["question"],
+        question=_display_question_text(q),
         topic=q.get("topic", "General"),
         subtopic=q.get("subtopic"),
         difficulty=q.get("difficulty", "medium"),
@@ -169,6 +191,14 @@ ROLE_CATEGORY_TOPICS = {
 }
 
 # ── Pre-select all questions for a session ─────────────────────────────────────
+
+def _display_question_text(q: Dict) -> str:
+    """Question text as shown to the candidate: coding questions lose their "(Company Interview)" tag."""
+    text = q.get("question", "") or ""
+    if q.get("type") == "coding":
+        text = re.sub(r"^\(.*?\)\s*", "", text)
+    return text
+
 
 def _normalize_question_text(text: str) -> str:
     """Question text without a "(Company Interview)" prefix, case and spacing, for duplicate checks."""
@@ -595,7 +625,7 @@ async def _score_mcq_single(
 
     answer_record = {
         "question_id":    data.question_id,
-        "question_text":  q_doc.get("question", "") if q_doc else "",
+        "question_text":  _display_question_text(q_doc) if q_doc else "",
         "topic":          q_doc.get("topic", "General") if q_doc else "General",
         "difficulty":     q_doc.get("difficulty", "medium") if q_doc else "medium",
         "question_type":  phase,
@@ -714,7 +744,7 @@ async def _score_coding_single(
 
     answer_record = {
         "question_id":    data.question_id,
-        "question_text":  q_doc.get("question", "") if q_doc else "",
+        "question_text":  _display_question_text(q_doc) if q_doc else "",
         "topic":          q_doc.get("topic", "Coding") if q_doc else "Coding",
         "difficulty":     q_doc.get("difficulty", "medium") if q_doc else "medium",
         "question_type":  "coding",
@@ -874,6 +904,55 @@ async def section_timeout(
     )
 
 
+# ── Resume after a page refresh ───────────────────────────────────────────────
+
+@router.get("/{session_id}/resume")
+async def resume_session(
+    session_id: str,
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    redis=Depends(get_redis),
+    current_user=Depends(get_current_user),
+):
+    """
+    Everything the interview page needs to pick up where it was after a reload:
+    the navigable questions (hidden tests stripped), the server-side phase, the
+    current deep-dive question and the section time limits.
+    """
+    session = await db.sessions.find_one({"_id": session_id, "user_id": current_user["_id"]})
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    if session.get("status") != "active":
+        return {"status": session.get("status", "completed")}
+
+    state = await _load_state(redis, session_id)
+    if not state:
+        raise HTTPException(status_code=410, detail="This interview can no longer be resumed. Please start a new interview.")
+
+    questions = state.get("questions", {})
+    phase = state.get("phase", "aptitude_mcq")
+    phase_index = state.get("phase_index", 0)
+
+    current_adaptive = None
+    if phase == "adaptive":
+        ids = questions.get("adaptive", [])
+        if phase_index < len(ids):
+            q_doc = await db.questions.find_one({"_id": ids[phase_index]})
+            if q_doc:
+                current_adaptive = _build_q_response(
+                    q_doc, "adaptive", phase_index + 1, PHASE_SIZES["adaptive"], state.get("questions_answered", 0)
+                )
+
+    return {
+        "status": "active",
+        "phase": phase,
+        "submitted_phases": state.get("submitted_phases", []),
+        "all_navigable_questions": await _fetch_navigable_questions(db, questions),
+        "current_adaptive_question": current_adaptive,
+        "adaptive_index": phase_index if phase == "adaptive" else 0,
+        "section_time_limits": state.get("section_time_limits") or session.get("section_time_limits", {}),
+    }
+
+
 # ── Get Session ────────────────────────────────────────────────────────────────
 
 @router.get("/{session_id}")
@@ -886,6 +965,7 @@ async def get_session(
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
     session["id"] = session.pop("_id")
+    session.pop("live_state", None)
     # Strip correct_option from answers before returning
     for ans in session.get("answers", []):
         ans.pop("correct_option", None)
@@ -903,6 +983,7 @@ async def list_sessions(
     sessions = await db.sessions.find({"user_id": current_user["_id"]}).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
     for s in sessions:
         s["id"] = s.pop("_id")
+        s.pop("live_state", None)
     return sessions
 
 

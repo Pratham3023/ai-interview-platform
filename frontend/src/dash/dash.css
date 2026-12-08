@@ -453,8 +453,20 @@ html.reduce-motion .dsk { animation: none; }
     linear-gradient(180deg, #141418, #0d0d10);
 }
 .hero-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.hero-stat { padding: 14px 16px; border-radius: 16px; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--d-line); }
-.hero-stat .kpi-note { display: block; margin-bottom: 6px; }
+.hero-stat {
+  --acc: #6ea8fe;
+  position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 14px 16px; border-radius: 16px; border: 1px solid var(--d-line);
+  background:
+    radial-gradient(120px 80px at 100% 0%, color-mix(in srgb, var(--acc) 18%, transparent), transparent 70%),
+    rgba(0, 0, 0, 0.35);
+  transition: transform 200ms var(--d-ease), border-color 200ms var(--d-ease);
+}
+.hero-stat::before { content: ''; position: absolute; left: 16px; right: 16px; top: 0; height: 2px; border-radius: 0 0 2px 2px; background: linear-gradient(90deg, transparent, var(--acc), transparent); opacity: 0.8; }
+.hero-stat:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--acc) 40%, var(--d-line)); }
+.hero-stat .kpi-note { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.hero-stat .kpi-note svg { color: var(--acc); }
+.hero-viz { flex: none; display: grid; place-items: center; }
 .hero-stat b { font-size: 1.6rem; font-weight: 600; letter-spacing: -0.03em; }
 .hero-stat b small { font-size: 0.55em; color: var(--d-dim); font-weight: 500; }
 .hero h2 { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
@@ -540,3 +552,39 @@ html.reduce-motion .dview.enter .dsh-card, html.reduce-motion .meter > i, html.r
 html.reduce-motion .segbar > button, html.reduce-motion .dtable tbody tr, html.reduce-motion .chart .sweep { animation: none; }
 html.reduce-motion .dview.enter.calm .dsh-card { animation: d-fade 260ms ease-out both; }
 html.reduce-motion .dsh-status .live i { animation: none; }
+
+/* ── v3: colourful metrics on the user dashboard ── */
+.mring { position: relative; display: grid; place-items: center; flex: none; }
+.mring svg { display: block; }
+.mring > span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 0.74rem; font-weight: 700; letter-spacing: -0.02em; }
+.mring .sweep { animation: d-sweep 900ms var(--d-ease) both; }
+.week-goal .mring > span { display: flex; align-items: center; justify-content: center; gap: 1px; }
+.week-goal .mring b { font-size: 1.5rem; font-weight: 600; }
+.week-goal .mring small { color: var(--d-dim); font-size: 0.8rem; }
+.week-goal { display: flex; align-items: center; gap: 16px; }
+.week-goal > div > b { font-size: 0.98rem; font-weight: 600; display: block; }
+.week-goal p { color: var(--d-muted); font-size: 0.82rem; margin-top: 4px; }
+.week-dots { display: grid; grid-template-columns: repeat(7, 7px); gap: 4px; }
+.week-dots i { width: 7px; height: 22px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); display: block; animation: d-pop 420ms var(--d-ease) both; }
+.week-dots i.on { background: linear-gradient(180deg, #f5b94f, #ff9466); box-shadow: 0 0 8px rgba(245, 185, 79, 0.45); }
+.topic-row { gap: 12px; }
+.topic-n {
+  width: 26px; height: 26px; flex: none; border-radius: 8px; display: grid; place-items: center; font-size: 0.76rem; font-weight: 700;
+  color: var(--acc); background: color-mix(in srgb, var(--acc) 14%, transparent); border: 1px solid color-mix(in srgb, var(--acc) 30%, transparent);
+}
+.topic-main { flex: 1; min-width: 0; display: grid; gap: 7px; }
+.topic-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.score-pill {
+  min-width: 38px; padding: 3px 8px; border-radius: 999px; text-align: center; font-weight: 700; font-size: 0.82rem;
+  color: var(--acc); background: color-mix(in srgb, var(--acc) 14%, transparent); border: 1px solid color-mix(in srgb, var(--acc) 32%, transparent);
+}
+.chart .dot { transition: r 140ms var(--d-ease); }
+.chart .pulse { transform-box: fill-box; transform-origin: center; animation: d-pulse 2.2s ease-out infinite; }
+@keyframes d-pulse { 0% { transform: scale(1); opacity: 0.6; } 100% { transform: scale(3.2); opacity: 0; } }
+.ring svg { filter: drop-shadow(0 0 10px rgba(91, 211, 138, 0.12)); }
+html.reduce-motion .mring .sweep, html.reduce-motion .week-dots i, html.reduce-motion .chart .pulse { animation: none; }
+html.reduce-motion .chart .pulse { opacity: 0; }
+
+/* rail labels sit above the page content instead of under it */
+.dsh-rail { z-index: 50; }
+.dsh-ico[data-tip]::after { z-index: 60; box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.8); }

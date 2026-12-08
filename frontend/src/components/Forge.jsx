@@ -1,9 +1,14 @@
 import React, { useRef, useState } from 'react'
 import { motion, useScroll, useSpring, useTransform, useMotionValueEvent } from 'framer-motion'
-import WatchCanvas from './WatchCanvas'
+import CoreCanvas from './CoreCanvas'
 
 /*
- * A silver stopwatch that is put together part by part as you scroll:
+ * The scroll section. With WebGL it shows CoreCanvas: resume pages fold into a
+ * glowing core, four chrome rings (the rounds) tumble in around it, then settle
+ * into a dial while a score arc sweeps round. The CSS stopwatch below is only
+ * the fallback without WebGL.
+ *
+ * Fallback: a silver stopwatch that is put together part by part as you scroll:
  * the case back, the dial and its minute track, the bezel, the round
  * markers, the hands, the crown, and finally the glass catches the light.
  * Seen from a low angle while it's in pieces, it turns to face you as it
@@ -78,7 +83,7 @@ export function ForgeStatic({ still = false }) {
     <div className="container forge-static">
       <div className="forge-stage is-static">
         <div className="forge-glow is-on" aria-hidden="true" />
-        <WatchCanvas still={still} className="is-static" fallback={<Watch built />} />
+        <CoreCanvas still={still} className="is-static" fallback={<Watch built />} />
       </div>
       <ol className="forge-list">
         {STAGES.map(s => (
@@ -122,7 +127,7 @@ export default function Forge() {
           </div>
           <div className="forge-stage">
             <motion.div className="forge-glow" style={{ opacity: glow }} aria-hidden="true" />
-            <WatchCanvas
+            <CoreCanvas
               progress={p}
               fallback={(
                 <motion.div className="forge-rig" style={{ rotateX: tiltX, rotateZ: tiltZ, scale }} aria-hidden="true">

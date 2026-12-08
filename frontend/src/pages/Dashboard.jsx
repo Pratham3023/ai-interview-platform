@@ -2,11 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
-  LayoutGrid, Layers, Radar as RadarIcon, Target, History, Play,
+  LayoutGrid, Layers, Radar as RadarIcon, Target, History, Play, Trophy, Gauge, ClipboardList, Flame,
   Mic, ArrowRight, RotateCcw, BookOpen, ChevronRight, CircleCheck, CircleX, Clock3,
 } from 'lucide-react'
 import Shell, { Card, Delta, Empty, Skeleton, Drawer, Num, fmtDate, fmtAgo } from '../dash/Shell'
-import { Bars, Lines, Radar, Bezel, Spark, Heatmap, Meter, SERIES, OK } from '../dash/charts'
+import { Bars, Lines, Radar, Bezel, Spark, Heatmap, Meter, MiniRing, SERIES, OK, scoreColor } from '../dash/charts'
 import { dashboardAPI, resumeAPI, interviewAPI } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import { sampleInsights } from '../dash/sample'
@@ -134,12 +134,14 @@ function Overview({ d, go, onReplay, onPractice }) {
             ? 'Your last three interviews average above the pass mark. Practise your weakest topic to stay ahead.'
             : `Readiness weighs your last ${r.based_on || 3} interviews. ${d.weak_topics[0] ? `${d.weak_topics[0].topic} is your quickest win.` : 'Your weakest round is the quickest win.'}`}</p>
           <div className="hero-stats">
-            {[
-              ['Best score', d.totals.best, '/100'], ['Average', d.totals.average, '/100'],
-              ['Interviews', d.totals.interviews, ''], ['Streak', week.current, week.current === 1 ? ' day' : ' days'],
-            ].map(([l, v, u]) => (
-              <div key={l} className="hero-stat"><span className="kpi-note">{l}</span><b><Num value={Math.round(v)} />{u && <small>{u}</small>}</b></div>
-            ))}
+            <HeroStat icon={Trophy} label="Best score" value={d.totals.best} unit="/100" acc={scoreColor(d.totals.best, d.pass_mark)}
+              viz={<MiniRing value={d.totals.best} size={46} color={scoreColor(d.totals.best, d.pass_mark)} />} />
+            <HeroStat icon={Gauge} label="Average" value={d.totals.average} unit="/100" acc={scoreColor(d.totals.average, d.pass_mark)}
+              viz={<MiniRing value={d.totals.average} size={46} color={scoreColor(d.totals.average, d.pass_mark)} />} />
+            <HeroStat icon={ClipboardList} label="Interviews" value={d.totals.interviews} acc={SERIES[2]}
+              viz={<Spark values={d.timeline.slice(-8).map(t => t.overall)} width={64} height={34} color={SERIES[2]} />} />
+            <HeroStat icon={Flame} label="Streak" value={week.current} unit={week.current === 1 ? ' day' : ' days'} acc={SERIES[1]}
+              viz={<WeekDots days={d.activity.slice(-7)} />} />
           </div>
         </div>
       </section>
@@ -167,19 +169,23 @@ function Overview({ d, go, onReplay, onPractice }) {
       <div className="dsh-grid">
         <Card className="c-5" title="Weak topics" sub="Lowest latest score first"
           action={<button className="dsh-link" onClick={() => go('practice')}>See all <ChevronRight size={13} style={{ verticalAlign: -2 }} /></button>}>
-          {d.weak_topics.length ? d.weak_topics.slice(0, 4).map(w => (
-            <div key={w.topic} className="lrow">
-              <div className="l" style={{ flex: 1 }}>
-                <span style={{ minWidth: 0 }}>{w.topic}</span>
+          {d.weak_topics.length ? d.weak_topics.slice(0, 4).map((w, i) => {
+            const c = scoreColor(w.latest ?? 0, d.pass_mark)
+            return (
+              <div key={w.topic} className="lrow topic-row">
+                <span className="topic-n" style={{ '--acc': SERIES[i % SERIES.length] }}>{i + 1}</span>
+                <div className="topic-main">
+                  <span className="topic-name">{w.topic}</span>
+                  <Meter value={Math.max(3, w.latest ?? 0)} color={c} />
+                </div>
+                <span className="score-pill" style={{ '--acc': c }}>{w.latest == null ? '–' : Math.round(w.latest)}</span>
+                <button className="dbtn sm" onClick={() => onPractice(w.topic)}>Practice</button>
               </div>
-              <div style={{ width: 90 }}><Meter value={w.latest ?? 0} tone={(w.latest ?? 0) < d.pass_mark ? 'bad' : 'ok'} /></div>
-              <span style={{ width: 34, textAlign: 'right', fontWeight: 600 }}>{w.latest == null ? '–' : Math.round(w.latest)}</span>
-              <button className="dbtn sm" onClick={() => onPractice(w.topic)}>Practice</button>
-            </div>
-          )) : <Empty icon={CircleCheck} title="No weak topics">Nothing came up weak in your finished interviews.</Empty>}
+            )
+          }) : <Empty icon={CircleCheck} title="No weak topics">Nothing came up weak in your finished interviews.</Empty>}
         </Card>
         <Card className="c-4" title="This week" sub={week.this_week >= week.weekly_goal ? `Goal met: ${week.this_week} interviews (goal ${week.weekly_goal})` : `${week.this_week} of ${week.weekly_goal} interviews`}>
-          <WeekGoal done={week.this_week} goal={week.weekly_goal} />
+          <WeekGoal done={week.this_week} goal={week.weekly_goal} current={week.current} best={week.best} />
           <div style={{ marginTop: 16 }}>
             <Heatmap days={d.activity} />
           </div>
@@ -191,8 +197,16 @@ function Overview({ d, go, onReplay, onPractice }) {
           {d.history.slice(0, 4).map(h => (
             <button key={h.id} className="lrow" onClick={() => onReplay(h.id)}
               style={{ width: '100%', background: 'none', border: 0, borderBottom: '1px solid var(--d-line)', color: 'inherit', font: 'inherit', cursor: 'pointer', textAlign: 'left' }}>
-              <span className="l"><StatusDot h={h} pass={d.pass_mark} /><span>{h.role || 'Interview'}</span></span>
-              <b>{h.status === 'completed' ? Math.round(h.overall) : '…'}</b>
+              <span className="l" style={{ gap: 12 }}>
+                <MiniRing value={h.status === 'completed' ? h.overall : 0} size={36} stroke={3.5} color={h.status === 'completed' ? scoreColor(h.overall, d.pass_mark) : '#6E6E78'}>
+                  {h.status === 'completed' ? Math.round(h.overall) : '…'}
+                </MiniRing>
+                <span style={{ minWidth: 0 }}>
+                  <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.role || 'Interview'}</span>
+                  <small style={{ color: 'var(--d-dim)', fontSize: '0.74rem' }}>{fmtAgo(h.completed_at || h.created_at)}</small>
+                </span>
+              </span>
+              <ChevronRight size={15} color="#75757f" />
             </button>
           ))}
           <button className="dsh-link" style={{ marginTop: 8 }} onClick={() => go('history')}>All interviews <ChevronRight size={13} style={{ verticalAlign: -2 }} /></button>
@@ -202,22 +216,41 @@ function Overview({ d, go, onReplay, onPractice }) {
   )
 }
 
-function WeekGoal({ done, goal }) {
+function WeekGoal({ done, goal, current, best }) {
+  const met = done >= goal
   return (
-    <div style={{ display: 'flex', gap: 6 }} role="img" aria-label={`${done} of ${goal} interviews this week`}>
-      {Array.from({ length: goal }).map((_, i) => (
-        <div key={i} style={{ flex: 1, height: 30, borderRadius: 10, border: '1px solid var(--d-line-2)', background: i < done ? SERIES[0] : 'transparent', display: 'grid', placeItems: 'center', color: i < done ? '#0a0a0c' : 'var(--d-dim)' }}>
-          {i < done ? <CircleCheck size={15} /> : <span style={{ fontSize: 12 }}>{i + 1}</span>}
-        </div>
-      ))}
+    <div className="week-goal" role="img" aria-label={`${done} of ${goal} interviews this week`}>
+      <MiniRing value={Math.min(done, goal)} max={goal || 1} size={84} stroke={8} color={met ? OK : SERIES[0]}>
+        <b>{done}</b><small>/{goal}</small>
+      </MiniRing>
+      <div>
+        <b style={{ color: met ? OK : 'var(--d-text)' }}>{met ? 'Weekly goal met' : `${goal - done} to go this week`}</b>
+        <p>Streak {current || 0} day{current === 1 ? '' : 's'}{best ? ` · best ${best}` : ''}</p>
+      </div>
     </div>
   )
 }
 
-function StatusDot({ h, pass }) {
-  const c = h.status !== 'completed' ? '#6E6E78' : h.overall >= pass ? OK : '#FF7A6E'
-  return <i style={{ background: c }} />
+function HeroStat({ icon: Icon, label, value, unit, acc, viz }) {
+  return (
+    <div className="hero-stat" style={{ '--acc': acc }}>
+      <div>
+        <span className="kpi-note"><Icon size={13} /> {label}</span>
+        <b><Num value={Math.round(value || 0)} />{unit && <small>{unit}</small>}</b>
+      </div>
+      <div className="hero-viz">{viz}</div>
+    </div>
+  )
 }
+
+function WeekDots({ days }) {
+  return (
+    <div className="week-dots" aria-hidden="true">
+      {days.map((x, i) => <i key={x.date || i} className={x.count > 0 ? 'on' : ''} style={{ animationDelay: `calc(var(--d, 0ms) + ${260 + i * 50}ms)` }} />)}
+    </div>
+  )
+}
+
 
 /* ── Rounds ───────────────────────────────────────────────── */
 

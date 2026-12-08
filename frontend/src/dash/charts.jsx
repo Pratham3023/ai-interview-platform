@@ -11,6 +11,11 @@ import { useReducedMotion } from '../context/MotionPref'
 // distinct hues that hold up on the near-black base; green/red stay reserved for pass/fail
 export const SERIES = ['#6EA8FE', '#F5B94F', '#B392F0', '#3DD6C6', '#F27BB5', '#FF9466']
 export const ACCENT = SERIES[0]
+export const WARN = '#F5B94F'
+/** Colour for a 0–100 score against the pass mark: red, amber, then green. */
+export const scoreColor = (v, pass = 60) => (v == null ? '#6E6E78' : v >= pass ? '#5BD38A' : v >= pass * 0.6 ? '#F5B94F' : '#FF7A6E')
+/** A hue along red → amber → green for a share 0–1 (used by the readiness bezel). */
+const rampColor = (k) => `hsl(${Math.round(4 + k * 138)}, 82%, ${Math.round(64 - k * 6)}%)`
 export const OK = '#5BD38A'
 export const ERR = '#FF7A6E'
 
@@ -162,9 +167,12 @@ export function Lines({ data, series, height = 240, max = 100, mark, markLabel, 
         onClick={onPoint && hov != null ? () => onPoint(data[hov]) : undefined}
         style={{ cursor: onPoint ? 'pointer' : 'default' }}>
         <defs>
+          <filter id={`${gid}glow`} x="-20%" y="-50%" width="140%" height="200%">
+            <feGaussianBlur stdDeviation="4" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+          </filter>
           {series.map((s, k) => (
             <linearGradient key={k} id={`${gid}${k}`} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor={s.color} stopOpacity={k === 0 ? 0.22 : 0.08} />
+              <stop offset="0%" stopColor={s.color} stopOpacity={k === 0 ? 0.34 : 0.14} />
               <stop offset="100%" stopColor={s.color} stopOpacity="0" />
             </linearGradient>
           ))}
@@ -184,10 +192,19 @@ export function Lines({ data, series, height = 240, max = 100, mark, markLabel, 
         {paths.map(({ s, line, fill, len }, k) => line && (
           <g key={s.key}>
             {area && <path className="fade" d={fill} fill={`url(#${gid}${k})`} />}
-            <path className="draw" d={line} fill="none" stroke={s.color} strokeWidth={k === 0 ? 2.25 : 1.5}
-              strokeLinecap="round" style={{ '--len': len }} />
+            <path className="draw" d={line} fill="none" stroke={s.color} strokeWidth={k === 0 ? 2.75 : 1.75}
+              strokeLinecap="round" style={{ '--len': len }} filter={k === 0 ? `url(#${gid}glow)` : undefined} />
           </g>
         ))}
+        {paths.map(({ s, pts }, k) => pts && pts.length > 1 && pts.map(([x, y], i) => (
+          <circle key={s.key + 'p' + i} className="fade dot" cx={x} cy={y} r={k === 0 ? 3.2 : 2.4} fill="#0a0a0c" stroke={s.color} strokeWidth="1.8"
+            style={{ animationDelay: `calc(var(--d, 0ms) + ${500 + i * 40}ms)` }} />
+        )))}
+        {paths[0]?.pts?.length > 1 && (() => { const [x, y] = paths[0].pts[paths[0].pts.length - 1]; return (
+          <g className="fade" style={{ animationDelay: 'calc(var(--d, 0ms) + 900ms)' }}>
+            <circle className="pulse" cx={x} cy={y} r="5" fill={paths[0].s.color} />
+            <circle cx={x} cy={y} r="4.5" fill={paths[0].s.color} stroke="#0a0a0c" strokeWidth="2" />
+          </g>) })()}
         {paths[0]?.pts?.length === 1 && paths.map(({ s, pts }) => pts && pts.map(([x, y], i) => <circle key={s.key + i} cx={x} cy={y} r="4" fill={s.color} />))}
         {data.map((d, i) => (i % every === 0 || i === n - 1) && (
           <text key={i} className={'ax' + (hov === i ? ' on' : '')} x={xAt(i)} y={height - 6} textAnchor="middle">{xLabel(d, i)}</text>
@@ -272,18 +289,24 @@ export function Radar({ axes, size = 260 }) {
   return (
     <div className="chart" style={{ maxWidth: size, margin: '0 auto' }}>
       <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label={axes.map(a => `${a.skill} ${Math.round(a.latest || 0)}`).join(', ')}>
-        {[25, 50, 75, 100].map(v => (
-          <polygon key={v} points={axes.map((_, i) => pt(i, v).join(',')).join(' ')} fill="none" stroke="#1f1f25" />
+        <defs>
+          <radialGradient id="rad-fill" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#6EA8FE" stopOpacity="0.05" /><stop offset="100%" stopColor="#6EA8FE" stopOpacity="0.45" />
+          </radialGradient>
+          <filter id="rad-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+        </defs>
+        {[25, 50, 75, 100].map((v, k) => (
+          <polygon key={v} fill={k % 2 ? 'rgba(255,255,255,0.015)' : 'none'} points={axes.map((_, i) => pt(i, v).join(',')).join(' ')} stroke="#24242b" />
         ))}
         {axes.map((_, i) => { const [x, y] = pt(i, 100); return <line key={i} x1={cx} y1={cy} x2={x} y2={y} stroke="#1f1f25" /> })}
         <polygon className="fade" points={poly('average')} fill="none" stroke="#B392F0" strokeDasharray="4 4" strokeWidth="1.5" />
-        <polygon className="fade" points={poly('latest')} fill="rgba(110,168,254,0.18)" stroke="#6EA8FE" strokeWidth="2" strokeLinejoin="round" />
+        <polygon className="fade" points={poly('latest')} fill="url(#rad-fill)" stroke="#6EA8FE" strokeWidth="2.2" strokeLinejoin="round" filter="url(#rad-glow)" />
         {axes.map((a, i) => {
           const [x, y] = pt(i, a.latest)
           const [lx, ly] = pt(i, 122)
           return (
             <g key={a.skill} onMouseEnter={() => setHov(i)} onMouseLeave={() => setHov(null)}>
-              <circle cx={x} cy={y} r={hov === i ? 5 : 3.5} fill="#6EA8FE" style={{ transition: 'r 140ms' }} />
+              <circle cx={x} cy={y} r={hov === i ? 5.5 : 4} fill="#0a0a0c" stroke={SERIES[i % SERIES.length]} strokeWidth="2.2" style={{ transition: 'r 140ms' }} />
               <text className={'ax' + (hov === i ? ' on' : '')} x={lx} y={ly + 4} textAnchor="middle">{a.skill}</text>
               {hov === i && <text x={x} y={y - 10} textAnchor="middle" style={{ fill: '#fff', fontSize: 12, fontWeight: 600 }}>{Math.round(a.latest || 0)}</text>}
               <circle cx={lx} cy={ly} r="22" fill="transparent" />
@@ -327,6 +350,7 @@ export function Bezel({ value = 0, target, size = 220, label = 'ready' }) {
           const ri = major ? r3 : r2
           return (
             <line key={i} className={'tk' + (i < lit ? ' on' : '') + (tgt != null && i === tgt - 1 && i >= lit ? ' tg' : '')}
+              style={i < lit ? { stroke: rampColor(i / (N - 1)) } : undefined}
               x1={c + r1 * Math.cos(a)} y1={c + r1 * Math.sin(a)} x2={c + ri * Math.cos(a)} y2={c + ri * Math.sin(a)}
               strokeWidth={major ? 2.5 : 1.6} />
           )
@@ -334,10 +358,27 @@ export function Bezel({ value = 0, target, size = 220, label = 'ready' }) {
       </svg>
       <div className="ring-c">
         <div>
-          <b>{Math.round(shown)}</b>
+          <b style={{ color: rampColor(Math.min(1, shown / 100)) }}>{Math.round(shown)}</b>
           <span>{label}</span>
         </div>
       </div>
+    </div>
+  )
+}
+
+/** Small progress ring with a value in the middle; sweeps in once. */
+export function MiniRing({ value = 0, max = 100, size = 52, stroke = 5, color = SERIES[0], children }) {
+  const r = (size - stroke) / 2, C = 2 * Math.PI * r
+  const k = Math.max(0, Math.min(1, (value || 0) / max))
+  return (
+    <div className="mring" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth={stroke} />
+        <circle className="sweep" cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round"
+          strokeDasharray={`${C * k} ${C}`} transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          style={{ '--C': C, animationDelay: 'calc(var(--d, 0ms) + 220ms)', filter: `drop-shadow(0 0 4px ${color}88)` }} />
+      </svg>
+      {children != null && <span>{children}</span>}
     </div>
   )
 }
@@ -352,7 +393,8 @@ export function Spark({ values, width = 120, height = 34, color = '#6EA8FE' }) {
   const last = pts[pts.length - 1]
   return (
     <svg width={width} height={height} aria-hidden="true" style={{ overflow: 'visible' }}>
-      <path d={d} fill="none" stroke={color} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
+      <path d={`${d} L${last[0]},${height} L${pts[0][0]},${height} Z`} fill={color} fillOpacity="0.12" />
+      <path d={d} fill="none" stroke={color} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" />
       <circle cx={last[0]} cy={last[1]} r="2.8" fill={color} />
     </svg>
   )
@@ -395,7 +437,7 @@ export function Heatmap({ days }) {
 }
 
 /** Thin progress meter, animated once with transform. */
-export function Meter({ value = 0, max = 100, tone }) {
+export function Meter({ value = 0, max = 100, tone, color }) {
   const k = Math.max(0, Math.min(1, (value || 0) / max))
-  return <div className={'meter' + (tone ? ' ' + tone : '')}><i style={{ transform: `scaleX(${k})` }} /></div>
+  return <div className={'meter' + (tone ? ' ' + tone : '')}><i style={{ transform: `scaleX(${k})`, ...(color ? { background: `linear-gradient(90deg, ${color}55, ${color})`, boxShadow: `0 0 10px ${color}66` } : null) }} /></div>
 }

@@ -29,8 +29,13 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response.data,
   (error) => {
+    const detail = error.response?.data?.detail
+    // FastAPI validation errors arrive as a list of {msg}; show the first one instead of "[object Object]"
+    const detailText = Array.isArray(detail)
+      ? (detail[0]?.msg || '').replace(/^Value error,\s*/i, '')
+      : (typeof detail === 'string' ? detail : '')
     const message =
-      error.response?.data?.detail ||
+      detailText ||
       error.response?.data?.message ||
       error.message ||
       'An unexpected error occurred'

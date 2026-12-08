@@ -10,6 +10,14 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <script>
+      // apply the motion preference before first paint (see src/context/MotionPref.jsx)
+      try {
+        var p = localStorage.getItem('motion-pref');
+        var r = p === 'reduced' || (!p && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        if (r) document.documentElement.classList.add('reduce-motion');
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

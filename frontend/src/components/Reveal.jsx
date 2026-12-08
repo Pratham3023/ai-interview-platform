@@ -1,5 +1,6 @@
 import React from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
+import { motion } from 'framer-motion'
+import { useReducedMotion } from '../context/MotionPref'
 
 const EASE = [0.16, 1, 0.3, 1]
 

@@ -2,6 +2,7 @@ import React, { Suspense, lazy } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { AuthProvider, useAuth } from './context/AuthContext'
+import { MotionPrefProvider } from './context/MotionPref'
 
 // Lazy loaded Pages
 const Landing = lazy(() => import('./pages/Landing'))
@@ -94,6 +95,7 @@ function AppRoutes() {
 export default function App() {
   return (
     <AuthProvider>
+      <MotionPrefProvider>
       <BrowserRouter>
         <AppRoutes />
         <Toaster
@@ -113,6 +115,7 @@ export default function App() {
           }}
         />
       </BrowserRouter>
+      </MotionPrefProvider>
     </AuthProvider>
   )
 }

@@ -734,7 +734,7 @@ export default function InterviewSession() {
                   </div>
 
                   <div className="speaker"><span className="speaker-dot" aria-hidden="true" />Interviewer</div>
-                    <h2 className="question-text">{currentQ.question}</h2>
+                    <h2 key={`q-${currentQ.id}`} className="question-text q-enter">{currentQ.question}</h2>
 
                   {currentQ.test_cases && currentQ.test_cases.length > 0 && (
                     <div>
@@ -835,9 +835,9 @@ export default function InterviewSession() {
                     </div>
 
                     <div className="speaker"><span className="speaker-dot" aria-hidden="true" />Interviewer</div>
-                    <h2 className="question-text">{currentQ.question}</h2>
+                    <h2 key={`q-${currentQ.id}`} className="question-text q-enter">{currentQ.question}</h2>
 
-                    <div role="group" aria-label="Answer options" style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 28 }}>
+                    <div key={`opts-${currentQ.id}`} className="q-options" role="group" aria-label="Answer options" style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 28 }}>
                       {currentQ.options?.map((opt, oi) => (
                         <button
                           key={opt}
@@ -901,7 +901,7 @@ export default function InterviewSession() {
                 </div>
 
                 <div className="speaker"><span className="speaker-dot" aria-hidden="true" />Interviewer</div>
-                    <h2 className="question-text">{currentQ.question}</h2>
+                    <h2 key={`q-${currentQ.id}`} className="question-text q-enter">{currentQ.question}</h2>
 
                 {isListening && (
                   <div className="callout callout-error" style={{ marginBottom: 14, alignItems: 'center', borderLeftWidth: 3 }}>

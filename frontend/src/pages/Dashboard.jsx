@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, ClipboardList, Trophy, Gauge, Target, Activity, Radar as RadarIcon, TrendingUp, History, Plus, FileText, ArrowRight } from 'lucide-react'
+import { Tilt, CountUp } from '../components/Motion'
+import { Reveal, Stagger, StaggerItem } from '../components/Reveal'
 import { dashboardAPI } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import {
@@ -48,10 +50,10 @@ export default function Dashboard() {
   }))
 
   const figures = [
-    { label: 'Interviews taken', value: data?.total_sessions || 0 },
-    { label: 'Best score',       value: Math.round(data?.best_score || 0) },
-    { label: 'Average score',    value: Math.round(data?.average_score || 0) },
-    { label: 'Weak topics now',  value: latest?.weak_topics?.length || 0 },
+    { label: 'Interviews taken', value: data?.total_sessions || 0, icon: ClipboardList },
+    { label: 'Best score',       value: Math.round(data?.best_score || 0), icon: Trophy },
+    { label: 'Average score',    value: Math.round(data?.average_score || 0), icon: Gauge },
+    { label: 'Weak topics now',  value: latest?.weak_topics?.length || 0, icon: Target },
   ]
   const firstName = user?.full_name?.split(' ')[0]
 
@@ -67,34 +69,49 @@ export default function Dashboard() {
               : 'You haven’t taken a mock interview yet.'}
           </p>
         </div>
-        <Link to="/upload" className="btn btn-primary">New interview</Link>
+        <Link to="/upload" className="btn btn-primary btn-arrow"><Plus size={16} /> New interview</Link>
       </div>
 
       {sessions.length === 0 ? (
-        <div className="sheet glass" style={{ padding: '44px 40px', maxWidth: 640 }}>
-          <h2 style={{ marginBottom: 10 }}>Start with your resume</h2>
-          <p style={{ marginBottom: 24, maxWidth: '52ch' }}>
-            Upload a PDF and pick the role you’re preparing for. You’ll answer 37 questions
-            and get a marked report with a study plan at the end.
-          </p>
-          <Link to="/upload" className="btn btn-primary">Upload resume</Link>
-        </div>
+        <Reveal className="sheet glass empty-hero" style={{ maxWidth: 820 }}>
+          <div className="empty-orb" aria-hidden="true">
+            <div className="empty-orb-cube">
+              <span><FileText size={26} strokeWidth={1.5} /></span><span /><span /><span /><span /><span />
+            </div>
+          </div>
+          <div>
+            <h2 style={{ marginBottom: 10 }}>Start with your resume</h2>
+            <p style={{ marginBottom: 24, maxWidth: '52ch' }}>
+              Upload a PDF and pick the role you’re preparing for. You’ll answer 37 questions
+              and get a marked report with a study plan at the end.
+            </p>
+            <Link to="/upload" className="btn btn-primary btn-arrow">Upload resume <ArrowRight size={16} /></Link>
+          </div>
+        </Reveal>
       ) : (
         <>
-          <div className="figures glass margin-b-8">
-            {figures.map(f => (
-              <div key={f.label} className="figure">
-                <div className="label">{f.label}</div>
-                <div className="figure-value">{f.value}</div>
-              </div>
-            ))}
-          </div>
+          <Stagger className="figures has-cards margin-b-8" gap={0.07}>
+            {figures.map(f => {
+              const Icon = f.icon
+              return (
+                <StaggerItem key={f.label} style={{ display: 'flex' }}>
+                  <Tilt className="figure" max={6} style={{ flex: 1 }}>
+                    <div className="figure-head">
+                      <div className="label">{f.label}</div>
+                      <span className="icon-chip"><Icon size={16} strokeWidth={1.75} /></span>
+                    </div>
+                    <CountUp value={f.value} className="figure-value" style={{ display: 'block' }} />
+                  </Tilt>
+                </StaggerItem>
+              )
+            })}
+          </Stagger>
 
           <div className="grid-7-5 margin-b-8">
             {latest && (
-              <div className="sheet glass">
+              <Reveal className="sheet glass">
                 <div className="section-header">
-                  <h2 className="section-title">Latest interview</h2>
+                  <h2 className="section-title"><Activity size={17} /> Latest interview</h2>
                   <Link to={`/results/${latest.session_id}`} className="btn btn-secondary btn-sm">View report</Link>
                 </div>
                 <p className="voice" style={{ fontSize: '1.25rem', lineHeight: 1.3, marginBottom: 20, maxWidth: '30ch' }}>
@@ -102,7 +119,7 @@ export default function Dashboard() {
                 </p>
                 <div style={{ display: 'flex', gap: 28, alignItems: 'flex-end', flexWrap: 'wrap' }}>
                   <div>
-                    <div className="figure-value" style={{ fontSize: '3rem', lineHeight: 1 }}>{Math.round(latest.overall_score)}</div>
+                    <CountUp value={Math.round(latest.overall_score)} className="figure-value" style={{ fontSize: '3rem', lineHeight: 1, display: 'block' }} />
                     <div className="label">out of 100</div>
                   </div>
                   <div style={{ flex: 1, minWidth: 180 }}>
@@ -118,12 +135,12 @@ export default function Dashboard() {
                     </div>
                   </div>
                 )}
-              </div>
+              </Reveal>
             )}
 
             {radarData.length > 0 && (
-              <div className="sheet glass">
-                <h2 className="section-title margin-b-4">Scores by topic</h2>
+              <Reveal className="sheet glass" delay={0.08}>
+                <h2 className="section-title margin-b-4"><RadarIcon size={17} /> Scores by topic</h2>
                 <ResponsiveContainer width="100%" height={230}>
                   <RadarChart data={radarData}>
                     <PolarGrid stroke="#30333A" />
@@ -131,13 +148,13 @@ export default function Dashboard() {
                     <Radar name="Score" dataKey="score" stroke="#ECECF1" strokeWidth={2} fill="#D4D4DA" fillOpacity={0.22} />
                   </RadarChart>
                 </ResponsiveContainer>
-              </div>
+              </Reveal>
             )}
           </div>
 
           {historyData.length > 1 && (
-            <div className="sheet glass margin-b-8">
-              <h2 className="section-title margin-b-4">Score over time</h2>
+            <Reveal className="sheet glass margin-b-8">
+              <h2 className="section-title margin-b-4"><TrendingUp size={17} /> Score over time</h2>
               <ResponsiveContainer width="100%" height={220}>
                 <AreaChart data={historyData} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
                   <XAxis
@@ -159,12 +176,12 @@ export default function Dashboard() {
                   />
                 </AreaChart>
               </ResponsiveContainer>
-            </div>
+            </Reveal>
           )}
 
-          <div className="sheet glass">
+          <Reveal className="sheet glass">
             <div className="section-header">
-              <h2 className="section-title">All interviews</h2>
+              <h2 className="section-title"><History size={17} /> All interviews</h2>
               <span className="label">{sessions.length} total</span>
             </div>
             <div className="history-head" aria-hidden="true">
@@ -190,7 +207,7 @@ export default function Dashboard() {
                 </button>
               ))}
             </div>
-          </div>
+          </Reveal>
         </>
       )}
     </div>

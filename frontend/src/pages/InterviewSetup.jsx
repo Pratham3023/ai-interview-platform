@@ -2,6 +2,15 @@ import React, { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import api, { interviewAPI } from '../services/api'
 import toast from 'react-hot-toast'
+import { Cpu, Server, Monitor, Layers, Database, BarChart3, Bot, Workflow, Network, Cloud, PenLine, Check, Brain, Briefcase, MessagesSquare, Code2, ArrowRight } from 'lucide-react'
+import { Stagger, StaggerItem } from '../components/Reveal'
+import { Tilt } from '../components/Motion'
+
+const ROLE_ICONS = {
+  'Software Engineer': Cpu, 'Backend Developer': Server, 'Frontend Developer': Monitor,
+  'Full Stack Developer': Layers, 'Data Engineer': Database, 'Data Scientist': BarChart3,
+  'ML Engineer': Bot, 'DevOps Engineer': Workflow, 'System Design Engineer': Network, 'Cloud Engineer': Cloud,
+}
 
 const JOB_ROLES = [
   'Software Engineer', 'Backend Developer', 'Frontend Developer', 'Full Stack Developer',
@@ -66,29 +75,26 @@ export default function InterviewSetup() {
 
       <fieldset className="sheet" style={{ marginBottom: 24 }}>
         <legend className="visually-hidden">Target role</legend>
-        <div className="role-grid">
-          {JOB_ROLES.map(r => (
-            <button
-              key={r}
-              type="button"
-              className="choice"
-              aria-pressed={jobRole === r}
-              onClick={() => setJobRole(r)}
-            >
-              <span className="choice-dot" aria-hidden="true" />
-              {r}
-            </button>
-          ))}
-          <button
-            type="button"
-            className="choice"
-            aria-pressed={jobRole === 'custom'}
-            onClick={() => setJobRole('custom')}
-          >
-            <span className="choice-dot" aria-hidden="true" />
-            Something else
-          </button>
-        </div>
+        <Stagger className="role-grid-v4" gap={0.04}>
+          {[...JOB_ROLES, 'custom'].map(r => {
+            const Icon = r === 'custom' ? PenLine : ROLE_ICONS[r]
+            const on = jobRole === r
+            return (
+              <StaggerItem key={r} y={12} style={{ display: 'flex' }}>
+                <Tilt as="button" max={7} glare={false}
+                  type="button"
+                  className="role-card"
+                  aria-pressed={on}
+                  onClick={() => setJobRole(r)}
+                >
+                  <span className="icon-chip icon-chip-sm"><Icon size={16} strokeWidth={1.75} /></span>
+                  {r === 'custom' ? 'Something else' : r}
+                  <span className="role-check" aria-hidden="true">{on && <Check size={13} strokeWidth={3} />}</span>
+                </Tilt>
+              </StaggerItem>
+            )
+          })}
+        </Stagger>
 
         {jobRole === 'custom' && (
           <div className="form-group" style={{ marginTop: 18 }}>
@@ -107,21 +113,21 @@ export default function InterviewSetup() {
 
       <div className="sheet session-outline" style={{ marginBottom: 28 }}>
         <h2 className="section-title" style={{ marginBottom: 12 }}>What you’ll answer</h2>
-        <ol>
-          <li><strong>15 aptitude questions.</strong> Multiple choice, any order.</li>
-          <li><strong>15 role questions.</strong> Multiple choice on {finalRole || 'your chosen role'}.</li>
-          <li><strong>5 follow-ups.</strong> Written answers, aimed at whatever you found hardest. You can speak instead of typing.</li>
-          <li><strong>2 coding problems.</strong> One easy, one medium, in Python. Graded on sample and hidden test cases.</li>
+        <ol className="outline-v4">
+          <li><span className="icon-chip icon-chip-sm"><Brain size={16} /></span><strong>15 aptitude questions</strong>Multiple choice, any order.</li>
+          <li><span className="icon-chip icon-chip-sm"><Briefcase size={16} /></span><strong>15 role questions</strong>Multiple choice on {finalRole || 'your chosen role'}.</li>
+          <li><span className="icon-chip icon-chip-sm"><MessagesSquare size={16} /></span><strong>5 follow-ups</strong>Written answers, aimed at whatever you found hardest. You can speak instead of typing.</li>
+          <li><span className="icon-chip icon-chip-sm"><Code2 size={16} /></span><strong>2 coding problems</strong>One easy, one medium, in Python. Graded on sample and hidden test cases.</li>
         </ol>
       </div>
 
       <button
         onClick={handleStart}
         disabled={!finalRole || starting}
-        className="btn btn-primary btn-lg"
+        className="btn btn-primary btn-lg btn-arrow"
         style={{ minWidth: 220 }}
       >
-        {starting ? <><span className="spinner" /> Starting…</> : 'Start interview'}
+        {starting ? <><span className="spinner" /> Starting…</> : <>Start interview <ArrowRight size={18} /></>}
       </button>
       {!serverReady && (
         <p className="form-hint" style={{ marginTop: 10 }}>Connecting to the interview server…</p>

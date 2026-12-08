@@ -1,7 +1,8 @@
 import React, { useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useDropzone } from 'react-dropzone'
-import { FileText, X } from 'lucide-react'
+import { FileText, X, UploadCloud, CheckCircle2, ArrowRight } from 'lucide-react'
+import { Reveal } from '../components/Reveal'
 import { resumeAPI } from '../services/api'
 import toast from 'react-hot-toast'
 
@@ -64,7 +65,10 @@ export default function ResumeUpload() {
               </div>
             ) : (
               <div>
-                <FileText size={30} strokeWidth={1.5} style={{ color: 'var(--graphite)', marginBottom: 14 }} />
+                <div className="drop-icon" aria-hidden="true">
+                  <span className="drop-icon-sheet is-back" />
+                  <span className="drop-icon-sheet">{isDragActive ? <UploadCloud size={30} strokeWidth={1.5} /> : <FileText size={30} strokeWidth={1.5} />}</span>
+                </div>
                 <p className="dropzone-title">
                   {isDragActive ? 'Drop it here' : 'Drag your resume here, or click to choose a file'}
                 </p>
@@ -81,7 +85,8 @@ export default function ResumeUpload() {
         </>
       ) : (
         <>
-          <div className="callout callout-success" style={{ marginBottom: 24, alignItems: 'center' }}>
+          <div className="callout callout-success q-enter" style={{ marginBottom: 24, alignItems: 'center' }}>
+            <CheckCircle2 size={20} aria-hidden="true" />
             <div style={{ flex: 1 }}>
               <p style={{ fontWeight: 650 }}>Found {result.total_skills_detected} skills</p>
               <p style={{ color: 'var(--graphite)', fontSize: '0.88rem' }}>{result.filename}</p>
@@ -91,7 +96,7 @@ export default function ResumeUpload() {
             </button>
           </div>
 
-          <div className="sheet" style={{ marginBottom: 24 }}>
+          <Reveal className="sheet" style={{ marginBottom: 24 }}>
             <div className="section-header">
               <h2 className="section-title">Your skills, by subject</h2>
               <span className="label">{Object.keys(result.skill_profile || {}).length} subjects</span>
@@ -104,19 +109,19 @@ export default function ResumeUpload() {
                     <div className="label">{skills.length} {skills.length === 1 ? 'skill' : 'skills'}</div>
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {skills.map(skill => <span key={skill} className="tag">{skill}</span>)}
+                    {skills.map((skill, i) => <span key={skill} className="tag tag-pop" style={{ '--i': i }}>{skill}</span>)}
                   </div>
                 </div>
               ))}
             </div>
-          </div>
+          </Reveal>
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button
               onClick={() => navigate(`/interview/setup/${result.resume_id}`)}
-              className="btn btn-primary btn-lg"
+              className="btn btn-primary btn-lg btn-arrow"
             >
-              Choose a role
+              Choose a role <ArrowRight size={18} />
             </button>
             <button onClick={reset} className="btn btn-secondary btn-lg">Upload a different resume</button>
           </div>

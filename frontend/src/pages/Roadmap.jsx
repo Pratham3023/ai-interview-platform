@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { roadmapAPI } from '../services/api'
-import { Check, ExternalLink } from 'lucide-react'
+import { Check, ExternalLink, Flag } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 export default function Roadmap() {
@@ -62,7 +62,7 @@ export default function Roadmap() {
 
       <div className="sheet" style={{ marginBottom: 20, padding: '18px 24px' }}>
         <div className="flex-between" style={{ marginBottom: 10 }}>
-          <span style={{ fontWeight: 600 }}>Progress</span>
+          <span className="section-title"><Flag size={16} /> Progress</span>
           <span className="tabular text-secondary">{completed} of {total} done</span>
         </div>
         <div className="progress-bar">
@@ -74,10 +74,10 @@ export default function Roadmap() {
       </div>
 
       <ol className="sheet plan" style={{ padding: '4px 24px' }}>
-        {displayTopics.map(item => {
+        {displayTopics.map((item, idx) => {
           const done = checked[item.topic]
           return (
-            <li key={item.topic} className={'plan-item' + (done ? ' is-done' : '')}>
+            <li key={item.topic} className={'plan-item q-enter' + (done ? ' is-done' : '')} style={{ animationDelay: `${Math.min(idx, 12) * 50}ms` }}>
               <button
                 type="button"
                 className="plan-check"
@@ -89,6 +89,7 @@ export default function Roadmap() {
               </button>
               <div>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+                  <span className="plan-num">{String(idx + 1).padStart(2, '0')}</span>
                   <span className="plan-title">{item.topic}</span>
                   {item.domain && item.domain !== item.topic && (
                     <span className="label">{item.domain}</span>

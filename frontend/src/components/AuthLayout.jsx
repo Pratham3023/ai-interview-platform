@@ -1,6 +1,8 @@
 import React, { useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { motion, useReducedMotion } from 'framer-motion'
+import { motion } from 'framer-motion'
+import { useReducedMotion } from '../context/MotionPref'
+import { MotionToggle } from './Motion'
 import { Wordmark, Eclipse } from './Marks'
 import Backdrop from './Backdrop'
 import { LiveExchange } from './AuthBits'
@@ -47,7 +49,10 @@ export default function AuthLayout({ title, subtitle, children, footer, blurb })
 
       <motion.header className="container auth3-top" {...rise(0.1, -10)}>
         <Wordmark />
-        <Link to="/" className="back">Back to home</Link>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <MotionToggle />
+          <Link to="/" className="back">Back to home</Link>
+        </span>
       </motion.header>
 
       <main className="container auth3-main">

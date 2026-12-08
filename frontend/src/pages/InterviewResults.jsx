@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { scoringAPI, feedbackAPI, roadmapAPI } from '../services/api'
-import { RotateCcw } from 'lucide-react'
+import { RotateCcw, Brain, Briefcase, MessagesSquare, Code2, ListOrdered, Compass, PenLine, Route } from 'lucide-react'
+import { Reveal, Stagger, StaggerItem } from '../components/Reveal'
+import { ScoreRing, CountUp, GrowBar, Tilt } from '../components/Motion'
 import toast from 'react-hot-toast'
 import { verdictLine } from '../components/Marks'
 
@@ -74,10 +76,10 @@ export default function InterviewResults() {
     .sort((a, b) => a.score - b.score)
 
   const dims = [
-    { label: 'Aptitude',       value: scores.aptitude_score },
-    { label: 'Role questions', value: scores.role_mcq_score },
-    { label: 'Follow-ups',     value: scores.adaptive_score },
-    ...(scores.coding_score && scores.coding_score > 0 ? [{ label: 'Coding', value: scores.coding_score }] : []),
+    { label: 'Aptitude',       value: scores.aptitude_score, icon: Brain },
+    { label: 'Role questions', value: scores.role_mcq_score, icon: Briefcase },
+    { label: 'Follow-ups',     value: scores.adaptive_score, icon: MessagesSquare },
+    ...(scores.coding_score && scores.coding_score > 0 ? [{ label: 'Coding', value: scores.coding_score, icon: Code2 }] : []),
   ]
 
   return (
@@ -92,56 +94,59 @@ export default function InterviewResults() {
             <RotateCcw size={15} /> New interview
           </button>
           {scores.weak_topics?.length > 0 && (
-            <button onClick={handleGenerateRoadmap} className="btn btn-primary">Open study plan</button>
+            <button onClick={handleGenerateRoadmap} className="btn btn-primary"><Route size={15} /> Open study plan</button>
           )}
         </div>
       </div>
 
-      <section className="verdict margin-b-6" aria-label="Overall result">
+      <Reveal as="section" className="verdict verdict-v4 margin-b-6" aria-label="Overall result">
         <div>
           <div className="verdict-who">The interviewer’s verdict</div>
           <p className="verdict-line">{verdictLine(overall)}</p>
         </div>
         <div className="verdict-score">
-          <div className="verdict-num">{Math.round(overall)}</div>
-          <div className="verdict-of">out of 100</div>
+          <ScoreRing value={Math.round(overall)} size={176} />
         </div>
-      </section>
+      </Reveal>
 
-      <div className="figures margin-b-8" style={{ gridTemplateColumns: `repeat(${dims.length}, minmax(0, 1fr))` }}>
+      <Stagger className="figures has-cards margin-b-8" gap={0.08} style={{ gridTemplateColumns: `repeat(${dims.length}, minmax(0, 1fr))` }}>
         {dims.map(d => {
           const v = Math.round(d.value || 0)
+          const Icon = d.icon
           return (
-            <div key={d.label} className="figure">
-              <div className="label">{d.label}</div>
-              <div className="figure-value">{v}</div>
-              <div className="bar-track" style={{ marginTop: 10, height: 6 }}>
-                <div className="bar-fill" style={{ width: `${v}%`, background: v < 55 ? 'linear-gradient(90deg, var(--orange), var(--amber))' : '#D4D4D8' }} />
-              </div>
-            </div>
+            <StaggerItem key={d.label} style={{ display: 'flex' }}>
+              <Tilt className="figure" max={6} style={{ flex: 1 }}>
+                <div className="figure-head">
+                  <div className="label">{d.label}</div>
+                  <span className="icon-chip"><Icon size={16} strokeWidth={1.75} /></span>
+                </div>
+                <CountUp value={v} className="figure-value" style={{ display: 'block' }} />
+                <div style={{ marginTop: 10 }}><GrowBar value={v} weak={v < 55} height={6} /></div>
+              </Tilt>
+            </StaggerItem>
           )
         })}
-      </div>
+      </Stagger>
 
       <div className="grid-2 margin-b-8" style={{ alignItems: 'start' }}>
         {topics.length > 0 && (
-          <div className="sheet">
+          <Reveal className="sheet">
             <div className="section-header">
-              <h2 className="section-title">Topics, weakest first</h2>
+              <h2 className="section-title"><ListOrdered size={17} /> Topics, weakest first</h2>
               {weakSet.size > 0 && <span className="label">Highlighted ones need work</span>}
             </div>
             {topics.map(t => (
               <div key={t.topic} className={'bar-row' + (weakSet.has(t.topic) ? ' is-weak' : '')}>
                 <span>{weakSet.has(t.topic) ? <span className="hl">{t.topic}</span> : t.topic}</span>
-                <div className="bar-track"><div className="bar-fill" style={{ width: `${t.score}%` }} /></div>
+                <GrowBar value={t.score} />
                 <span className="bar-value">{t.score}</span>
               </div>
             ))}
-          </div>
+          </Reveal>
         )}
 
-        <div className="sheet">
-          <h2 className="section-title" style={{ marginBottom: 16 }}>Where you stand</h2>
+        <Reveal className="sheet" delay={0.08}>
+          <h2 className="section-title" style={{ marginBottom: 16 }}><Compass size={17} /> Where you stand</h2>
           {scores.strong_topics?.length > 0 && (
             <div style={{ marginBottom: 18 }}>
               <div className="label" style={{ marginBottom: 8 }}>Solid</div>
@@ -170,12 +175,12 @@ export default function InterviewResults() {
           ) : (
             <p>No weak topics this time. Try a more demanding role to stretch yourself.</p>
           )}
-        </div>
+        </Reveal>
       </div>
 
-      <div className="sheet">
+      <Reveal className="sheet">
         <div className="section-header">
-          <h2 className="section-title">Written feedback</h2>
+          <h2 className="section-title"><PenLine size={17} /> Written feedback</h2>
           {!feedback && (
             <button onClick={handleGenerateFeedback} disabled={genFeedback} className="btn btn-primary btn-sm">
               {genFeedback ? <><span className="spinner" style={{ width: 14, height: 14 }} /> Writing…</> : 'Write feedback'}
@@ -184,7 +189,7 @@ export default function InterviewResults() {
         </div>
 
         {feedback ? (
-          <div className="feedback">
+          <div className="feedback q-enter">
             <p className="feedback-summary">{feedback.overall_summary}</p>
 
             <div className="grid-2">
@@ -221,7 +226,7 @@ export default function InterviewResults() {
         ) : (
           <p>Get a written summary of your answers: what went well, what to fix, and what to do next.</p>
         )}
-      </div>
+      </Reveal>
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react'
 import { motion, useScroll, useSpring, useTransform, useMotionValueEvent } from 'framer-motion'
+import WatchCanvas from './WatchCanvas'
 
 /*
  * A silver stopwatch that is put together part by part as you scroll:
@@ -72,10 +73,13 @@ function Watch({ p, built }) {
   )
 }
 
-export function ForgeStatic() {
+export function ForgeStatic({ still = false }) {
   return (
     <div className="container forge-static">
-      <div className="forge-stage is-static"><Watch built /></div>
+      <div className="forge-stage is-static">
+        <div className="forge-glow is-on" aria-hidden="true" />
+        <WatchCanvas still={still} className="is-static" fallback={<Watch built />} />
+      </div>
       <ol className="forge-list">
         {STAGES.map(s => (
           <li key={s.k}><span className="forge-k">{s.k}</span><h3>{s.title}</h3><p>{s.body}</p></li>
@@ -118,9 +122,14 @@ export default function Forge() {
           </div>
           <div className="forge-stage">
             <motion.div className="forge-glow" style={{ opacity: glow }} aria-hidden="true" />
-            <motion.div className="forge-rig" style={{ rotateX: tiltX, rotateZ: tiltZ, scale }} aria-hidden="true">
-              <Watch p={p} />
-            </motion.div>
+            <WatchCanvas
+              progress={p}
+              fallback={(
+                <motion.div className="forge-rig" style={{ rotateX: tiltX, rotateZ: tiltZ, scale }} aria-hidden="true">
+                  <Watch p={p} />
+                </motion.div>
+              )}
+            />
           </div>
         </div>
       </div>

@@ -1,26 +1,40 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { THREE, makeRenderer, makeComposer, makeStudio, buildWatch, makeDust, webglOK } from '../three/watch3d'
 
 /*
  * Opening titles, played once per browser session on the landing page.
+ * A real-time 3D sequence, about six seconds:
  *
- *   0.0s  darkness, a single silver spark breathes
- *   0.7s  the spark bursts into streams of molten silver that swirl outward
- *   1.5s  the wordmark is struck in, a highlight runs across it, tagline follows
- *   2.9s  the streams are pulled back into a glowing ring
- *   3.5s  the ring opens like an iris and the page shows through
+ *   0.0s  darkness; light strips slide across loose chrome parts in the void
+ *   1.4s  the parts fly together into a chronograph, the camera swings round
+ *   3.3s  the last part lands with a flash; the hands snap to time, title in
+ *   5.0s  the camera dives into the glass and the page opens through it
  *
  * Skippable with the button, Esc, Enter, a click or a scroll. Never plays with
- * reduced motion. Canvas 2D only.
+ * reduced motion (the landing page doesn't mount it then).
  */
 
-const DURATION = 4300
-const N = 900
+const DURATION = 6000
+const T_ASSEMBLE = 1400, T_LANDED = 3300, T_EXIT = 5000
+
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v)
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+const easeOut = (t) => 1 - Math.pow(1 - clamp01(t), 4)
+const easeIn = (t) => Math.pow(clamp01(t), 3)
+const lerp = (a, b, t) => a + (b - a) * t
+
+// order the parts land in, and when (ms)
+const LANDING = {
+  back: [1400, 2300], case: [1550, 2450], dial: [1750, 2650], indices: [1950, 2800],
+  bezel: [2150, 2950], hands: [2350, 3050], crown: [2500, 3150], pushers: [2600, 3200], glass: [2700, 3300],
+}
 
 export default function Intro({ onDone }) {
   const canvasRef = useRef(null)
   const rootRef = useRef(null)
   const doneRef = useRef(false)
-  const [phase, setPhase] = useState('spark') // spark → burst → title → ring → open
+  const skipAt = useRef(null)
+  const [phase, setPhase] = useState('spark')
   const [progress, setProgress] = useState(0)
 
   const finish = () => {
@@ -29,128 +43,155 @@ export default function Intro({ onDone }) {
     try { sessionStorage.setItem('intro-seen', '1') } catch {}
     onDone?.()
   }
+  const skip = () => { if (skipAt.current == null) skipAt.current = performance.now() }
 
-  // skip on demand
+  // skip on demand, lock scrolling while it plays
   useEffect(() => {
     const onKey = (e) => { if (['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); skip() } }
-    const onWheel = () => skip()
     window.addEventListener('keydown', onKey)
-    window.addEventListener('wheel', onWheel, { passive: true })
-    window.addEventListener('touchmove', onWheel, { passive: true })
+    window.addEventListener('wheel', skip, { passive: true })
+    window.addEventListener('touchmove', skip, { passive: true })
     const html = document.documentElement
     const prev = html.style.overflow
     html.style.overflow = 'hidden'
     return () => {
       window.removeEventListener('keydown', onKey)
-      window.removeEventListener('wheel', onWheel)
-      window.removeEventListener('touchmove', onWheel)
+      window.removeEventListener('wheel', skip)
+      window.removeEventListener('touchmove', skip)
       html.style.overflow = prev
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const skipAt = useRef(null)
-  const skip = () => { if (skipAt.current == null) skipAt.current = performance.now() }
-
   useEffect(() => {
+    if (!webglOK()) { finish(); return }
     const canvas = canvasRef.current
-    const ctx = canvas.getContext('2d')
-    let w, h, dpr, cx, cy, R, raf
+    let renderer
+    try { renderer = makeRenderer(canvas) } catch { finish(); return }
+
+    const scene = new THREE.Scene()
+    scene.environment = makeStudio(renderer)
+    const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 100)
+    const { composer, bloom } = makeComposer(renderer, scene, camera, { strength: 0.7, radius: 0.6, threshold: 0.78 })
+
+    const watch = buildWatch()
+    scene.add(watch.root)
+    watch.setAssembly(1)
+    const dust = makeDust(1600, 5.5)
+    scene.add(dust.points)
+
+    // a soft halo behind the watch, for depth
+    const haloTex = (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 256
+      const g = c.getContext('2d'); const rg = g.createRadialGradient(128, 128, 0, 128, 128, 128)
+      rg.addColorStop(0, 'rgba(200,205,220,0.55)'); rg.addColorStop(0.4, 'rgba(120,125,140,0.18)'); rg.addColorStop(1, 'rgba(0,0,0,0)')
+      g.fillStyle = rg; g.fillRect(0, 0, 256, 256)
+      return new THREE.CanvasTexture(c)
+    })()
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), new THREE.MeshBasicMaterial({ map: haloTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))
+    halo.position.z = -1.6
+    scene.add(halo)
+
+    let w = 0, h = 0, D = 7.4
     const resize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 2)
       w = window.innerWidth; h = window.innerHeight
-      canvas.width = w * dpr; canvas.height = h * dpr
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      cx = w / 2; cy = h / 2; R = Math.min(w, h) * 0.26
-      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h)
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.75)
+      renderer.setPixelRatio(dpr); renderer.setSize(w, h, false)
+      composer.setPixelRatio(dpr); composer.setSize(w, h)
+      camera.aspect = w / h
+      // keep the watch a sensible size on tall phones
+      camera.fov = w / h < 0.8 ? 46 : 32
+      camera.updateProjectionMatrix()
+      // distance that frames the whole watch (bow included) in the upper part of the screen
+      const hh = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+      D = Math.max(3.2 / hh, 1.45 / (hh * camera.aspect))
     }
     resize()
     window.addEventListener('resize', resize)
 
-    // each particle is a drop of molten metal with its own orbit
-    const P = Array.from({ length: N }, (_, i) => {
-      const a = Math.random() * Math.PI * 2
-      return {
-        x: cx, y: cy, px: cx, py: cy,
-        a, r: 0, sp: 0.6 + Math.random() * 2.2, spin: (Math.random() < 0.5 ? -1 : 1) * (0.006 + Math.random() * 0.02),
-        far: 0.5 + Math.random() * 1.1, ring: R * (0.96 + Math.random() * 0.08), ta: a,
-        lum: 170 + Math.random() * 85, wob: Math.random() * 6.28,
-      }
-    })
-
     const start = performance.now()
-    let lastPhase = ''
+    let lastPhase = '', lastPct = -1, raf
     const setP = (p) => { if (p !== lastPhase) { lastPhase = p; setPhase(p) } }
-    const ease = (t) => t < 0 ? 0 : t > 1 ? 1 : 1 - Math.pow(1 - t, 3)
+    const target = new THREE.Vector3()
 
     const frame = (now) => {
       raf = requestAnimationFrame(frame)
       let t = now - start
-      // a skip fast-forwards to the iris
-      if (skipAt.current != null) t = Math.max(t, 3500 + (now - skipAt.current) * 1.6)
-      setProgress(Math.min(1, t / DURATION))
+      if (skipAt.current != null) t = Math.max(t, T_EXIT + (now - skipAt.current) * 1.4)
+      const pct = Math.round(Math.min(1, t / DURATION) * 100)
+      if (pct !== lastPct) { lastPct = pct; setProgress(pct / 100) }
 
-      if (t < 700) setP('spark')
-      else if (t < 1500) setP('burst')
-      else if (t < 2900) setP('title')
-      else if (t < 3500) setP('ring')
-      else setP('open')
+      setP(t < T_ASSEMBLE ? 'spark' : t < T_LANDED ? 'burst' : t < T_EXIT ? 'title' : 'open')
 
-      // trails: fade the previous frame instead of clearing it
-      ctx.globalCompositeOperation = 'source-over'
-      ctx.fillStyle = t < 2900 ? 'rgba(0,0,0,0.085)' : 'rgba(0,0,0,0.16)'
-      ctx.fillRect(0, 0, w, h)
-      ctx.globalCompositeOperation = 'lighter'
-
-      if (t < 700) {
-        // the spark: a breathing point of light
-        const k = 0.5 + 0.5 * Math.sin(t / 90)
-        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 22 + k * 10)
-        g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.3, 'rgba(220,224,236,0.35)'); g.addColorStop(1, 'rgba(0,0,0,0)')
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.fill()
-      } else {
-        const burst = ease((t - 700) / 1400)
-        const pull = ease((t - 2700) / 800)          // 0 → 1 as streams collapse to the ring
-        for (const p of P) {
-          p.px = p.x; p.py = p.y
-          p.a += p.spin * (1 + (1 - pull) * 1.5)
-          p.wob += 0.05
-          const free = Math.max(w, h) * 0.55 * p.far * burst * (0.85 + 0.15 * Math.sin(p.wob))
-          const r = free * (1 - pull) + p.ring * pull
-          p.x = cx + Math.cos(p.a) * r
-          p.y = cy + Math.sin(p.a) * r * (0.92 + 0.08 * pull)
-          if (p.r === 0) { p.px = p.x; p.py = p.y; p.r = 1 }
-          const alpha = 0.06 + 0.22 * (1 - Math.abs(p.far - 1)) + pull * 0.2
-          ctx.strokeStyle = `rgba(${p.lum},${p.lum + 2},${Math.min(255, p.lum + 12)},${alpha})`
-          ctx.lineWidth = 1 + pull * 0.6
-          ctx.beginPath(); ctx.moveTo(p.px, p.py); ctx.lineTo(p.x, p.y); ctx.stroke()
-        }
-        // a hot core that cools as the metal spreads
-        const core = Math.max(0, 1 - (t - 700) / 900)
-        if (core > 0) {
-          const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 160)
-          g.addColorStop(0, `rgba(255,255,255,${0.5 * core})`); g.addColorStop(1, 'rgba(0,0,0,0)')
-          ctx.fillStyle = g; ctx.fillRect(cx - 160, cy - 160, 320, 320)
-        }
+      // parts fly in, one after another
+      const k = {}
+      for (const name in LANDING) {
+        const [a, b] = LANDING[name]
+        k[name] = 1 - easeInOut(clamp01((t - a) / (b - a)))
       }
+      watch.setAssembly(k)
 
-      // the iris: the ring widens and the page shows through its centre
-      const open = ease((t - 3500) / 800)
+      // hands: the chronograph races while it builds, then settles on the time
+      const settle = easeOut((t - 2900) / 900)
+      const now12 = new Date(); const real = now12.getHours() % 12 * 3600 + now12.getMinutes() * 60 + now12.getSeconds() + now12.getMilliseconds() / 1000
+      const spin = (1 - settle) * t * 0.9
+      watch.setTime(real + spin * 60, t * 0.02 + spin * 40)
+
+      // the light: strips slide across the metal; one fast sweep at the landing
+      const flash = Math.exp(-Math.pow((t - T_LANDED) / 220, 2))
+      scene.environmentRotation.y = -1.2 + t * 0.00045 + easeInOut(clamp01((t - 3000) / 700)) * 1.4
+      scene.environmentRotation.x = 0.25 - t * 0.00004
+      scene.environmentIntensity = lerp(0.15, 1, easeOut(t / 1600)) + flash * 0.35
+      bloom.strength = 0.55 + flash * 0.7 + easeIn((t - T_EXIT) / 900) * 2.5
+      renderer.toneMappingExposure = 1.05 + easeIn((t - T_EXIT - 300) / 700) * 3
+
+      // camera: low and close on the loose parts → swing round to face it → dive in
+      const swing = easeInOut(clamp01((t - 600) / 3200))
+      const az = lerp(-0.95, 0.12, swing) + Math.sin(t * 0.0006) * 0.04
+      const el = lerp(-0.42, 0.06, swing)
+      let dist = lerp(D * 0.5, D * 0.78, swing)
+      const settleT = easeInOut(clamp01((t - T_LANDED) / 1500))
+      dist = lerp(dist, D, settleT)
+      dist = lerp(dist, 0.55, easeIn((t - T_EXIT) / 900))
+      const lift = lerp(0.3, -0.72, settleT) * (1 - easeIn((t - T_EXIT) / 600))
+      camera.position.set(Math.sin(az) * Math.cos(el) * dist, Math.sin(el) * dist + lift, Math.cos(az) * Math.cos(el) * dist)
+      target.set(0, lift, 0)
+      camera.lookAt(target)
+      watch.root.rotation.z = lerp(0.5, 0, swing)
+
+      dust.mat.uniforms.uTime.value = t / 1000
+      dust.mat.uniforms.uPull.value = 0.35 * easeInOut(clamp01((t - 2200) / 1400)) * (1 - easeIn((t - T_EXIT) / 600))
+      dust.mat.uniforms.uAlpha.value = easeOut(t / 900)
+      dust.mat.uniforms.uPx.value = renderer.getPixelRatio() * (w < 700 ? 1.4 : 2)
+      halo.material.opacity = easeOut((t - 2600) / 1200) * 0.9
+
+      composer.render()
+
+      // the page shows through an opening iris as we pass through the glass
+      const open = easeOut((t - T_EXIT - 350) / 650)
       if (rootRef.current) {
-        const hole = open * Math.hypot(w, h) * 0.6 + (open > 0 ? R * 0.9 : 0)
-        rootRef.current.style.setProperty('--hole', `${hole}px`)
-        rootRef.current.style.setProperty('--fade', `${1 - ease((t - 3900) / 400)}`)
+        rootRef.current.style.setProperty('--hole', `${open * Math.hypot(w, h) * 0.75}px`)
+        rootRef.current.style.setProperty('--fade', `${1 - easeOut((t - T_EXIT - 650) / 350)}`)
       }
       if (t >= DURATION) { cancelAnimationFrame(raf); finish() }
     }
     raf = requestAnimationFrame(frame)
-    return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', resize) }
+
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('resize', resize)
+      watch.dispose(); dust.dispose(); haloTex.dispose(); halo.geometry.dispose(); halo.material.dispose()
+      scene.environment?.dispose()
+      composer.dispose?.()
+      renderer.dispose()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   return (
-    <div ref={rootRef} className={'intro is-' + phase} role="dialog" aria-label="Intro" onClick={skip}>
+    <div ref={rootRef} className={'intro intro-3d is-' + phase} role="dialog" aria-label="Intro" onClick={skip}>
       <canvas ref={canvasRef} className="intro-canvas" aria-hidden="true" />
+      <div className="intro-scan" aria-hidden="true" />
       <div className="intro-title" aria-hidden="true">
         <div className="intro-word">
           {'InterviewAI'.split('').map((c, i) => <span key={i} style={{ '--i': i }}>{c}</span>)}
@@ -160,12 +201,9 @@ export default function Intro({ onDone }) {
       <div className="intro-hud">
         <span className="intro-count">{String(Math.round(progress * 100)).padStart(3, '0')}</span>
         <span className="intro-bar"><i style={{ transform: `scaleX(${progress})` }} /></span>
+        <span className="intro-cap">{phase === 'spark' ? 'Calibrating' : phase === 'burst' ? 'Assembling' : 'Ready'}</span>
         <button type="button" className="intro-skip" onClick={(e) => { e.stopPropagation(); skip() }}>Skip intro</button>
       </div>
     </div>
   )
-}
-
-export const shouldPlayIntro = () => {
-  try { return !sessionStorage.getItem('intro-seen') } catch { return false }
 }

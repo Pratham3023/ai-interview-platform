@@ -19,7 +19,8 @@
     "react-dropzone": "^14.2.3",
     "react-hot-toast": "^2.4.1",
     "react-router-dom": "^6.26.2",
-    "recharts": "^2.12.7"
+    "recharts": "^2.12.7",
+    "three": "^0.170.0"
   },
   "devDependencies": {
     "@types/react": "^18.3.5",

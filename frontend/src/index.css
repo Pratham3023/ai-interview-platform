@@ -2155,3 +2155,33 @@ html.reduce-motion .lp-role::before, html.reduce-motion .lp-role-name, html.redu
 
 html.reduce-motion .watch-hand.is-sec, html.reduce-motion .watch-glass::after { animation: none; }
 html.reduce-motion .forge-stage-text { transition: none; }
+
+/* ─── v8: WebGL backdrop, 3D intro, 3D chronograph ─── */
+.liquid-bg { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; display: block; }
+.liquid-bg.is-off { display: none; }
+
+.intro-wait { background: #000; }
+.intro-3d .intro-title { place-content: end center; padding-bottom: clamp(5.5rem, 15vh, 10rem); }
+.intro-3d .intro-word { font-size: clamp(2.6rem, 7.2vw, 6.6rem); font-weight: 300; }
+.intro-3d .intro-tag { margin-top: 0.8rem; }
+/* cinematic letterbox that retracts as the page opens */
+.intro-3d::before, .intro-3d::after { content: ''; position: absolute; left: 0; right: 0; height: 9vh; background: #000; z-index: 2; transition: transform 700ms cubic-bezier(.7,0,.2,1); pointer-events: none; }
+.intro-3d::before { top: 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+.intro-3d::after { bottom: 0; border-top: 1px solid rgba(255,255,255,0.06); }
+.intro-3d.is-open::before { transform: translateY(-100%); }
+.intro-3d.is-open::after { transform: translateY(100%); }
+.intro-3d .intro-hud { z-index: 3; bottom: calc(4.5vh - 0.9rem); }
+.intro-cap { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.22em; text-transform: uppercase; color: #8E8E98; }
+/* a thin scanning light during the first beat */
+.intro-scan { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.9) 50%, transparent); opacity: 0; transform: scaleX(0); pointer-events: none; }
+.intro-3d.is-spark .intro-scan { animation: intro-scan 1.4s cubic-bezier(.6,0,.2,1) forwards; }
+@keyframes intro-scan { 0% { opacity: 0; transform: scaleX(0); } 35% { opacity: 1; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(1) translateY(0); } }
+
+.watch3d { position: absolute; inset: 0; }
+.watch3d canvas { display: block; width: 100%; height: 100%; }
+.watch3d.is-static { position: relative; inset: auto; width: 100%; height: min(72svh, 34rem); }
+.forge-glow.is-on { opacity: 0.8; }
+.forge-wait { height: 100svh; }
+.forge-stage .forge-glow { width: 75%; }
+/* let the liquid metal show through the framed sections */
+.lp-frame { background: radial-gradient(120% 80% at 50% 0%, rgba(22,22,27,0.3), rgba(6,6,8,0.5) 60%); }

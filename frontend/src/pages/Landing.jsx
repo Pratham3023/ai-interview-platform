@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, useScroll, useTransform, useSpring, useMotionValueEvent } from 'framer-motion'
 import Lenis from 'lenis'
@@ -13,9 +13,13 @@ import { useAuth } from '../context/AuthContext'
 import { Wordmark, Turn } from '../components/Marks'
 import { Reveal, Stagger, StaggerItem } from '../components/Reveal'
 import { Tilt, CountUp, GrowBar, useSpotlight, MotionToggle, Magnetic, MaskHeading } from '../components/Motion'
-import Starfield from '../components/Starfield'
-import Intro, { shouldPlayIntro } from '../components/Intro'
-import Forge, { ForgeStatic } from '../components/Forge'
+import LiquidBackdrop from '../components/LiquidBackdrop'
+import { shouldPlayIntro } from '../components/introState'
+
+// the 3D pieces pull in three.js, so they load on their own
+const Intro = lazy(() => import('../components/Intro'))
+const Forge = lazy(() => import('../components/Forge'))
+const ForgeStatic = lazy(() => import('../components/Forge').then(m => ({ default: m.ForgeStatic })))
 
 const ROUNDS = [
   { icon: FileText, title: 'Upload your resume', meta: 'PDF · about a minute',
@@ -457,8 +461,12 @@ export default function Landing() {
 
   return (
     <div className="lp">
-      <Starfield reduced={reduce} />
-      {introOn && !reduce && <Intro onDone={() => setIntroOn(false)} />}
+      <LiquidBackdrop reduced={reduce} paused={introOn} />
+      {introOn && !reduce && (
+        <Suspense fallback={<div className="intro intro-wait" />}>
+          <Intro onDone={() => setIntroOn(false)} />
+        </Suspense>
+      )}
       {!reduce && <motion.div className="scroll-progress" style={{ scaleX: pageProgress }} aria-hidden="true" />}
 
       {!user && (
@@ -535,7 +543,9 @@ export default function Landing() {
 
       {/* ── Forged as you scroll ── */}
       <section className="lp-forge" aria-label="How an interview comes together">
-        {wide && !reduce ? <Forge /> : <ForgeStatic />}
+        <Suspense fallback={<div className="forge-wait" />}>
+          {wide && !reduce ? <Forge /> : <ForgeStatic still={reduce} />}
+        </Suspense>
       </section>
 
       {/* ── How it works ── */}

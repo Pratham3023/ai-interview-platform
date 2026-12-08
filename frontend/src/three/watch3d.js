@@ -177,7 +177,7 @@ function bezelTexture() {
 
 /* ── geometry helpers ────────────────────────────────────────────── */
 
-const lathe = (pts, seg = 160) => {
+const latheGeo = (pts, seg = 160) => {
   const geo = new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(r, z)), seg)
   geo.rotateX(Math.PI / 2)     // lathe axis Y → Z (front of the watch faces +Z)
   return geo
@@ -214,14 +214,21 @@ function flutedCylinder(r, h, flutes, depth) {
 
 /* ── the watch ───────────────────────────────────────────────────── */
 
-export function buildWatch() {
-  const polished = new THREE.MeshPhysicalMaterial({ color: 0xe9ebf0, metalness: 1, roughness: 0.12, clearcoat: 0.4, clearcoatRoughness: 0.08 })
-  const brushed = new THREE.MeshPhysicalMaterial({ color: 0xc9ccd3, metalness: 1, roughness: 0.34 })
+/**
+ * lite: standard (single-lobe) materials and fewer segments. Used for the
+ * always-on scroll section; the short intro keeps the full clear-coat look.
+ */
+export function buildWatch({ lite = false } = {}) {
+  const mat = (base, phys = {}) => lite ? new THREE.MeshStandardMaterial(base) : new THREE.MeshPhysicalMaterial({ ...base, ...phys })
+  const polished = mat({ color: 0xe9ebf0, metalness: 1, roughness: 0.12 }, { clearcoat: 0.4, clearcoatRoughness: 0.08 })
+  const brushed = mat({ color: 0xc9ccd3, metalness: 1, roughness: 0.34 })
   // satin: for indices and hands, so they read against the dark dial from any angle
-  const satin = new THREE.MeshPhysicalMaterial({ color: 0xf4f5f8, metalness: 1, roughness: 0.24, emissive: 0x9a9da6, emissiveIntensity: 0.18, clearcoat: 0.6 })
-  const dialMat = new THREE.MeshPhysicalMaterial({ map: dialTexture(), metalness: 0.3, roughness: 0.42, clearcoat: 0.8, clearcoatRoughness: 0.15 })
-  const bezelMat = new THREE.MeshPhysicalMaterial({ map: bezelTexture(), metalness: 0.15, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.05 })
-  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x000000, metalness: 0, roughness: 0.0, clearcoat: 1, clearcoatRoughness: 0, specularIntensity: 1, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, envMapIntensity: 1.5 })
+  const satin = mat({ color: 0xf4f5f8, metalness: 1, roughness: 0.24, emissive: 0x9a9da6, emissiveIntensity: 0.18 }, { clearcoat: 0.6 })
+  const dialMat = mat({ map: dialTexture(), metalness: 0.3, roughness: lite ? 0.36 : 0.42 }, { clearcoat: 0.8, clearcoatRoughness: 0.15 })
+  const bezelMat = mat({ map: bezelTexture(), metalness: 0.15, roughness: lite ? 0.18 : 0.22 }, { clearcoat: 1, clearcoatRoughness: 0.05 })
+  const glassMat = mat({ color: 0x000000, metalness: 0, roughness: 0.0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, envMapIntensity: 1.5 }, { clearcoat: 1, clearcoatRoughness: 0, specularIntensity: 1 })
+  const SEG = lite ? 96 : 160
+  const lathe = (pts) => latheGeo(pts, SEG)
 
   const root = new THREE.Group()
   const parts = {}
@@ -237,7 +244,7 @@ export function buildWatch() {
 
   // dial and the applied indices
   const dial = part('dial')
-  const dialDisk = new THREE.Mesh(new THREE.CircleGeometry(0.86, 160), dialMat)
+  const dialDisk = new THREE.Mesh(new THREE.CircleGeometry(0.86, SEG), dialMat)
   dialDisk.position.z = 0.0
   dial.add(dialDisk)
   // a sloped chapter ring between dial and bezel
@@ -265,7 +272,7 @@ export function buildWatch() {
   const bezel = part('bezel')
   bezel.add(new THREE.Mesh(lathe([[0.99, 0.05], [1.01, 0.085], [1.0, 0.118], [0.975, 0.132], [0.962, 0.13]]), polished))
   bezel.add(new THREE.Mesh(lathe([[0.87, 0.13], [0.86, 0.134], [0.845, 0.125], [0.845, 0.075]]), polished))
-  const insert = new THREE.Mesh(new THREE.RingGeometry(0.868, 0.964, 160, 1), bezelMat)
+  const insert = new THREE.Mesh(new THREE.RingGeometry(0.868, 0.964, SEG, 1), bezelMat)
   insert.position.z = 0.129
   bezel.add(insert)
   const knurl = new THREE.InstancedMesh(new THREE.BoxGeometry(0.022, 0.03, 0.06), polished, 96)
@@ -282,7 +289,7 @@ export function buildWatch() {
   const hour = new THREE.Mesh(handShape(0.42, 0.042, 0.08), satin)
   const minute = new THREE.Mesh(handShape(0.64, 0.032, 0.1), satin)
   const secGeo = new THREE.BoxGeometry(0.008, 0.92, 0.006); secGeo.translate(0, 0.3, 0)
-  const second = new THREE.Mesh(secGeo, new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.6, roughness: 0.2, emissive: 0xffffff, emissiveIntensity: 0.25 }))
+  const second = new THREE.Mesh(secGeo, mat({ color: 0xffffff, metalness: 0.6, roughness: 0.2, emissive: 0xffffff, emissiveIntensity: 0.25 }))
   const tip = new THREE.Mesh(new THREE.CircleGeometry(0.03, 32), second.material); tip.position.set(0, -0.11, 0.004); second.add(tip)
   hour.position.z = 0.03; minute.position.z = 0.05; second.position.z = 0.075
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.04, 48).rotateX(Math.PI / 2), polished)
@@ -316,7 +323,7 @@ export function buildWatch() {
   // domed sapphire
   const glass = part('glass')
   const Rg = 2.4, th = Math.asin(0.87 / Rg)
-  const dome = new THREE.SphereGeometry(Rg, 96, 12, 0, TAU, 0, th)
+  const dome = new THREE.SphereGeometry(Rg, lite ? 64 : 96, lite ? 8 : 12, 0, TAU, 0, th)
   dome.rotateX(Math.PI / 2); dome.translate(0, 0, 0.13 - Rg * Math.cos(th))
   glass.add(new THREE.Mesh(dome, glassMat))
 
@@ -401,6 +408,60 @@ export function makeDust(count = 1400, spread = 6) {
   })
   const points = new THREE.Points(geo, mat)
   return { points, mat, dispose: () => { geo.dispose(); mat.dispose() } }
+}
+
+/*
+ * The page's studio backdrop as a screen-aligned quad, so the intro sits in
+ * the same room the page does: two light shafts from above (same apex, tilt
+ * and width as StudioBackdrop), a soft pool of light below, vignette, grain.
+ * Attach it to the camera; call fit() after the camera changes.
+ */
+export function makeStudioBackdrop(camera) {
+  const mat = new THREE.ShaderMaterial({
+    depthWrite: false, depthTest: false,
+    uniforms: { uTime: { value: 0 }, uAspect: { value: 1 }, uLight: { value: 1 } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      varying vec2 vUv; uniform float uTime, uAspect, uLight;
+      float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+      float beam(vec2 p, vec2 apex, float tilt, float halfW){
+        vec2 d = p - apex;
+        float ang = degrees(atan(d.x, -d.y)) + tilt;
+        float e = max(0.0, 1.0 - abs(ang) / halfW);
+        float fall = clamp(1.0 - (apex.y - p.y) / 1.25, 0.0, 1.0);
+        return e * e * (0.35 + 0.65 * fall);
+      }
+      void main(){
+        vec2 p = vec2(vUv.x * uAspect, vUv.y);
+        float sway = sin(uTime * 0.12) * 1.5;
+        float L = beam(p, vec2(0.24 * uAspect, 1.16), 14.0 + sway, 7.0)
+                + 0.7 * beam(p, vec2(0.70 * uAspect, 1.24), -10.0 - sway, 5.0);
+        // haze along the shafts, brightest high up
+        vec3 col = vec3(0.0016, 0.0016, 0.002);  // linear: these look like the page's sRGB values after encoding
+        col += vec3(0.82, 0.85, 0.92) * L * 0.02 * smoothstep(-0.1, 0.9, vUv.y) * uLight;
+        // pools of light where the shafts land, and a faint glow from above
+        col += vec3(0.75, 0.78, 0.86) * 0.007 * exp(-pow(length((vUv - vec2(0.24, 0.06)) * vec2(uAspect, 2.2)) * 2.2, 2.0)) * uLight;
+        col += vec3(0.75, 0.78, 0.86) * 0.005 * exp(-pow(length((vUv - vec2(0.7, 0.03)) * vec2(uAspect, 2.2)) * 2.4, 2.0)) * uLight;
+        col += vec3(0.45, 0.47, 0.54) * 0.008 * exp(-pow(length((vUv - vec2(0.5, 1.1)) * vec2(1.0, 1.6)) * 1.6, 2.0));
+        // vignette and film grain
+        col *= 1.0 - 0.6 * pow(length((vUv - vec2(0.5, 0.55)) * vec2(1.0, 1.15)), 2.4);
+        col += (hash(gl_FragCoord.xy + fract(uTime * 7.0) * 100.0) - 0.5) * 0.004;
+        gl_FragColor = vec4(max(col, 0.0), 1.0);
+      }`,
+  })
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat)
+  quad.renderOrder = -10
+  quad.frustumCulled = false
+  const DIST = 40
+  quad.position.z = -DIST
+  camera.add(quad)
+  const fit = () => {
+    const hgt = 2 * DIST * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+    quad.scale.set(hgt * camera.aspect, hgt, 1)
+    mat.uniforms.uAspect.value = camera.aspect
+  }
+  fit()
+  return { quad, mat, fit, dispose: () => { camera.remove(quad); quad.geometry.dispose(); mat.dispose() } }
 }
 
 export function webglOK() {

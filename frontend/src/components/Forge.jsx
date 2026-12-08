@@ -92,7 +92,7 @@ export function ForgeStatic({ still = false }) {
 export default function Forge() {
   const ref = useRef(null)
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] })
-  const p = useSpring(scrollYProgress, { stiffness: 90, damping: 24, mass: 0.4, restDelta: 0.0005 })
+  const p = useSpring(scrollYProgress, { stiffness: 220, damping: 32, mass: 0.25, restDelta: 0.0005 })
   const tiltX = useTransform(p, [0, 0.85], [58, 0])
   const tiltZ = useTransform(p, [0, 0.85], [-18, 0])
   const scale = useTransform(p, [0, 0.85, 1], [0.86, 1, 1.04])

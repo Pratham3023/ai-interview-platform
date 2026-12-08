@@ -32,17 +32,20 @@ export default function WatchCanvas({ progress, still = false, fallback = null, 
     const scene = new THREE.Scene()
     scene.environment = makeStudio(renderer)
     const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 100)
-    const watch = buildWatch()
+    const watch = buildWatch({ lite: true })
     scene.add(watch.root)
-    const dust = makeDust(500, 3.2)
+    const dust = makeDust(220, 3.2)
     scene.add(dust.points)
 
     let D = 6, w = 1, h = 1
+    // resolution: capped, and lowered on the fly if frames run long
+    const cap = Math.min(window.devicePixelRatio || 1, 1.5)
+    let quality = 1
+    const pr = () => Math.max(0.75, cap * quality)
     const resize = () => {
       const r = wrap.getBoundingClientRect()
       w = Math.max(1, r.width); h = Math.max(1, r.height)
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.75)
-      renderer.setPixelRatio(dpr); renderer.setSize(w, h, false)
+      renderer.setPixelRatio(pr()); renderer.setSize(w, h, false)
       camera.aspect = w / h; camera.updateProjectionMatrix()
       const hh = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
       D = Math.max(1.55 / hh, 1.25 / (hh * camera.aspect))
@@ -57,8 +60,13 @@ export default function WatchCanvas({ progress, still = false, fallback = null, 
     }
 
     const target = new THREE.Vector3(0, 0.31, 0)
+    let lastP = -1, lastMx = 0, lastMy = 0, frameNo = 0
     const draw = (time) => {
       const p = progress ? progress.get() : 1
+      // when nothing is moving but the second hand, 30fps is plenty
+      const moving = Math.abs(p - lastP) > 1e-4 || Math.abs(mouse.tx - lastMx) + Math.abs(mouse.ty - lastMy) > 1e-3 || Math.abs(mouse.tx - mouse.x) + Math.abs(mouse.ty - mouse.y) > 2e-3
+      lastP = p; lastMx = mouse.tx; lastMy = mouse.ty
+      if (!still && !moving && (frameNo++ & 1)) return
       const k = {}
       for (const name in PARTS) { const [a, b] = PARTS[name]; k[name] = 1 - smooth((p - a) / (b - a)) }
       watch.setAssembly(k)
@@ -90,11 +98,27 @@ export default function WatchCanvas({ progress, still = false, fallback = null, 
     }
 
     let raf = 0, visible = false
-    const loop = (t) => { raf = requestAnimationFrame(loop); if (!document.hidden) draw(t) }
+    let prevT = 0, acc = 0, n = 0
+    const loop = (t) => {
+      raf = requestAnimationFrame(loop)
+      if (document.hidden) { prevT = 0; return }
+      // adaptive resolution: average the frame gap over 40 frames
+      if (prevT) {
+        acc += t - prevT; n++
+        if (n === 40) {
+          const avg = acc / n
+          if (avg > 19 && pr() > 0.75) { quality = Math.max(0.5, quality - 0.15); renderer.setPixelRatio(pr()); renderer.setSize(w, h, false) }
+          else if (avg < 13 && quality < 1) { quality = Math.min(1, quality + 0.1); renderer.setPixelRatio(pr()); renderer.setSize(w, h, false) }
+          acc = 0; n = 0
+        }
+      }
+      prevT = t
+      draw(t)
+    }
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting
       if (still) { if (visible) draw(0); return }
-      if (visible && !raf) raf = requestAnimationFrame(loop)
+      if (visible && !raf) { prevT = 0; raf = requestAnimationFrame(loop) }
       if (!visible && raf) { cancelAnimationFrame(raf); raf = 0 }
     }, { rootMargin: '120px' })
 

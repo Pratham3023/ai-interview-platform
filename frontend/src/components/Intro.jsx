@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { THREE, makeRenderer, makeComposer, makeStudio, buildWatch, makeDust, webglOK } from '../three/watch3d'
+import { THREE, makeRenderer, makeComposer, makeStudio, buildWatch, makeDust, makeStudioBackdrop, webglOK } from '../three/watch3d'
 
 /*
  * Opening titles, played once per browser session on the landing page.
@@ -77,7 +77,11 @@ export default function Intro({ onDone }) {
     const watch = buildWatch()
     scene.add(watch.root)
     watch.setAssembly(1)
-    const dust = makeDust(1600, 5.5)
+    // the same studio as the page behind it: light shafts, haze, grain
+    scene.add(camera)
+    const room = makeStudioBackdrop(camera)
+    // dust drifting in the light, not a field of stars
+    const dust = makeDust(420, 5.5)
     scene.add(dust.points)
 
     // a soft halo behind the watch, for depth
@@ -102,6 +106,7 @@ export default function Intro({ onDone }) {
       // keep the watch a sensible size on tall phones
       camera.fov = w / h < 0.8 ? 46 : 32
       camera.updateProjectionMatrix()
+      room.fit()
       // distance that frames the whole watch (bow included) in the upper part of the screen
       const hh = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
       D = Math.max(3.2 / hh, 1.45 / (hh * camera.aspect))
@@ -161,9 +166,11 @@ export default function Intro({ onDone }) {
 
       dust.mat.uniforms.uTime.value = t / 1000
       dust.mat.uniforms.uPull.value = 0.35 * easeInOut(clamp01((t - 2200) / 1400)) * (1 - easeIn((t - T_EXIT) / 600))
-      dust.mat.uniforms.uAlpha.value = easeOut(t / 900)
+      dust.mat.uniforms.uAlpha.value = 0.4 * easeOut(t / 900)
+      room.mat.uniforms.uTime.value = t / 1000
+      room.mat.uniforms.uLight.value = easeOut(t / 1400)
       dust.mat.uniforms.uPx.value = renderer.getPixelRatio() * (w < 700 ? 1.4 : 2)
-      halo.material.opacity = easeOut((t - 2600) / 1200) * 0.9
+      halo.material.opacity = easeOut((t - 2600) / 1200) * 0.55
 
       composer.render()
 
@@ -180,7 +187,7 @@ export default function Intro({ onDone }) {
     return () => {
       cancelAnimationFrame(raf)
       window.removeEventListener('resize', resize)
-      watch.dispose(); dust.dispose(); haloTex.dispose(); halo.geometry.dispose(); halo.material.dispose()
+      watch.dispose(); dust.dispose(); room.dispose(); haloTex.dispose(); halo.geometry.dispose(); halo.material.dispose()
       scene.environment?.dispose()
       composer.dispose?.()
       renderer.dispose()

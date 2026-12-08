@@ -13,7 +13,7 @@ import { useAuth } from '../context/AuthContext'
 import { Wordmark, Turn } from '../components/Marks'
 import { Reveal, Stagger, StaggerItem } from '../components/Reveal'
 import { Tilt, CountUp, GrowBar, useSpotlight, MotionToggle, Magnetic, MaskHeading } from '../components/Motion'
-import LiquidBackdrop from '../components/LiquidBackdrop'
+import StudioBackdrop from '../components/StudioBackdrop'
 import { shouldPlayIntro } from '../components/introState'
 
 // the 3D pieces pull in three.js, so they load on their own
@@ -461,7 +461,7 @@ export default function Landing() {
 
   return (
     <div className="lp">
-      <LiquidBackdrop reduced={reduce} paused={introOn} />
+      <StudioBackdrop reduced={reduce} paused={introOn} />
       {introOn && !reduce && (
         <Suspense fallback={<div className="intro intro-wait" />}>
           <Intro onDone={() => setIntroOn(false)} />

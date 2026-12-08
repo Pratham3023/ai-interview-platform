@@ -106,6 +106,92 @@ Topic: {topic}"""
         # Clean up any surrounding quotes
         return result.strip('"\'').strip() or f"Can you explain more about {', '.join(missed_keywords[:2])} in {topic}?"
 
+    # ── Adaptive (Deep-Dive) Question Generation ────────────────────────────
+
+    async def generate_adaptive_question(
+        self,
+        job_role: str,
+        topics: List[str],
+        difficulty: str,
+        history: List[Dict[str, Any]],
+        timeout: float = 20.0,
+    ) -> Optional[Dict[str, Any]]:
+        """
+        Write the next Technical Deep-Dive question from the candidate's earlier
+        deep-dive answers. Used only in the adaptive phase.
+
+        history: [{"question", "answer", "score" (0-10), "missed_keywords"}, ...]
+        Returns {"question", "topic", "difficulty", "expected_keywords", "ideal_answer"}
+        or None when Gemini is unavailable or returns something unusable, so the
+        caller can fall back to the question bank.
+        """
+        if not history:
+            return None
+        asked = "\n".join(f"- {h.get('question', '')}" for h in history)
+        last = history[-1]
+        transcript = "\n\n".join(
+            f"Q{i + 1}: {h.get('question', '')}\n"
+            f"Answer: {(h.get('answer') or '').strip()[:1200] or '(no answer)'}\n"
+            f"Score: {h.get('score', 0)}/10; missing concepts: {', '.join(h.get('missed_keywords') or []) or 'none'}"
+            for i, h in enumerate(history)
+        )
+        prompt = f"""You are a senior technical interviewer running the deep-dive round of a {job_role} interview.
+
+Allowed topics: {', '.join(topics)}
+Target difficulty for the next question: {difficulty}
+
+The candidate's deep-dive so far:
+{transcript}
+
+Write the NEXT deep-dive question. Rules:
+- Build on their answers: if the last answer ({last.get('score', 0)}/10) was weak or missed concepts, probe those gaps; if it was strong, go deeper or move to a related concept.
+- It must be a conceptual, open-ended question answerable in a few sentences of speech (no code to write, no multiple choice).
+- Do not repeat or rephrase any question already asked:
+{asked}
+- Stay within the allowed topics and the target difficulty.
+
+Return ONLY a JSON object, no markdown fences:
+{{"question": "...", "topic": "<one of the allowed topics>", "difficulty": "easy|medium|hard",
+  "expected_keywords": ["5 to 8 short key terms a strong answer would mention"],
+  "ideal_answer": "a 2-4 sentence model answer"}}"""
+
+        import asyncio
+        loop = asyncio.get_event_loop()
+        try:
+            raw = await asyncio.wait_for(loop.run_in_executor(None, self._call, prompt), timeout=timeout)
+        except asyncio.TimeoutError:
+            logger.warning("Gemini adaptive question generation timed out")
+            return None
+        if not raw:
+            return None
+        try:
+            match = re.search(r"\{.*\}", raw, re.DOTALL)
+            data = json.loads(match.group()) if match else None
+        except (json.JSONDecodeError, AttributeError):
+            data = None
+        if not isinstance(data, dict):
+            logger.warning("Gemini adaptive question was not valid JSON")
+            return None
+
+        question = str(data.get("question", "")).strip().strip('"').strip()
+        keywords = [str(k).strip().lower() for k in (data.get("expected_keywords") or []) if str(k).strip()]
+        if len(question) < 15 or not keywords:
+            logger.warning("Gemini adaptive question was incomplete")
+            return None
+        topic = str(data.get("topic", "")).strip()
+        if topic not in topics:
+            topic = history[-1].get("topic") or (topics[0] if topics else "General")
+        diff = str(data.get("difficulty", difficulty)).lower().strip()
+        if diff not in ("easy", "medium", "hard"):
+            diff = difficulty
+        return {
+            "question": question,
+            "topic": topic,
+            "difficulty": diff,
+            "expected_keywords": keywords[:10],
+            "ideal_answer": str(data.get("ideal_answer", "")).strip(),
+        }
+
     # ── Answer Evaluation ────────────────────────────────────────────────────
 
     async def evaluate_answer(

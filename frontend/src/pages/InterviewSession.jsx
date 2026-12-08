@@ -8,6 +8,7 @@ import { interviewAPI, codingAPI, scoringAPI } from '../services/api'
 import Editor from '@monaco-editor/react'
 import toast from 'react-hot-toast'
 import AudioWaveform from '../components/AudioWaveform'
+import WavRecorder from '../utils/wavRecorder'
 import SectionTimer, { useSectionTimer, clearSectionTimers } from '../components/SectionTimer'
 
 // ── Constants ──────────────────────────────────────────────────────────────────
@@ -104,6 +105,11 @@ export default function InterviewSession() {
   const [thinkingMsg, setThinkingMsg]     = useState('')
   const [isListening, setIsListening]     = useState(false)
   const recognitionRef = useRef(null)
+  // Voice confidence: record spoken answers as WAV for the backend's Librosa analysis
+  const recorderRef = useRef(null)
+  const voiceUploadRef = useRef(null)   // pending upload promise for the current question
+  const latestRef = useRef({})          // latest uploadVoice + question id for recognition callbacks
+  const [voiceStatus, setVoiceStatus] = useState('')   // '', 'analyzing', 'done', 'skipped'
 
   // ── Block Browser Back Button ────────────────────────────────────────────────
   useEffect(() => {
@@ -210,18 +216,79 @@ export default function InterviewSession() {
         const t = Array.from(e.results).map(x => x[0].transcript).join('')
         setAnswer(t)
       }
-      r.onerror = () => setIsListening(false)
-      r.onend   = () => setIsListening(false)
+      // The browser can end recognition on its own (e.g. after silence): stop the
+      // recording too and send it for voice analysis.
+      const ended = () => {
+        setIsListening(false)
+        if (recorderRef.current?.node) {
+          recorderRef.current.stop()
+          latestRef.current.uploadVoice?.(latestRef.current.questionId)
+        }
+      }
+      r.onerror = ended
+      r.onend   = ended
       recognitionRef.current = r
     }
     return () => recognitionRef.current?.stop()
   }, [])
 
-  const toggleListening = () => {
-    if (!recognitionRef.current) return toast.error('Speech not supported')
-    if (isListening) { recognitionRef.current.stop(); setIsListening(false) }
-    else             { recognitionRef.current.start(); setIsListening(true); toast.success('Listening...') }
+  const getRecorder = () => {
+    if (!recorderRef.current) recorderRef.current = new WavRecorder()
+    return recorderRef.current
   }
+
+  // Send the recording of the current deep-dive answer for voice analysis.
+  const uploadVoice = (questionId) => {
+    const rec = recorderRef.current
+    if (!rec || rec.duration < 1.5 || !questionId) return null
+    const wav = rec.toWav()
+    if (!wav) return null
+    setVoiceStatus('analyzing')
+    const p = interviewAPI.voiceAnalysis(sessionId, questionId, wav)
+      .then(r => setVoiceStatus(r?.analyzed ? 'done' : 'skipped'))
+      .catch(err => { console.warn('Voice analysis failed:', err); setVoiceStatus('skipped') })
+    voiceUploadRef.current = p
+    return p
+  }
+
+  latestRef.current = { uploadVoice, questionId: currentQ?.id }
+
+  const stopListening = () => {
+    if (!isListening) return null
+    recognitionRef.current?.stop()
+    recorderRef.current?.stop()
+    setIsListening(false)
+    return uploadVoice(currentQ?.id)
+  }
+
+  // Wait for a pending voice upload so the answer is scored with it (max ~15s).
+  const waitForVoice = async () => {
+    const p = stopListening() || voiceUploadRef.current
+    if (p) await Promise.race([p, new Promise(r => setTimeout(r, 15000))])
+  }
+
+  const toggleListening = async () => {
+    if (!recognitionRef.current) return toast.error('Speech not supported')
+    if (isListening) { stopListening(); return }
+    recognitionRef.current.start()
+    setIsListening(true)
+    toast.success('Listening...')
+    try {
+      await getRecorder().start()
+    } catch (err) {
+      // Mic recording blocked or unavailable: dictation still works, just no voice score
+      console.warn('Voice recording unavailable:', err)
+    }
+  }
+
+  // New deep-dive question: start a fresh recording
+  useEffect(() => {
+    recorderRef.current?.reset()
+    voiceUploadRef.current = null
+    setVoiceStatus('')
+  }, [currentQ?.id])
+
+  useEffect(() => () => recorderRef.current?.reset(), [])
 
   const speakQuestion = (text) => {
     if ('speechSynthesis' in window) {
@@ -323,10 +390,10 @@ export default function InterviewSession() {
 
   // Adaptive section ran out of time: keep a typed answer, skip the rest.
   const handleAdaptiveTimeout = async () => {
-    if (isListening) { recognitionRef.current?.stop(); setIsListening(false) }
     setSubmitting(true)
     setThinkingMsg("Time's up. Saving your answer...")
     try {
+      await waitForVoice()
       if (answer.trim() && adaptiveQ) {
         const resp = await interviewAPI.submitAnswer({
           session_id: sessionId, question_id: adaptiveQ.id,
@@ -438,14 +505,14 @@ export default function InterviewSession() {
   const handleAdaptiveSubmit = async () => {
     if (!answer.trim()) return toast.error('Please provide an answer')
     setSubmitting(true)
-    if (isListening) { recognitionRef.current?.stop(); setIsListening(false) }
 
-    const msgs = ['Submitting...', 'Evaluating...', 'Next question...']
+    const msgs = ['Submitting...', 'Evaluating...', 'Writing your next question...']
     let mi = 0
     setThinkingMsg(msgs[0])
     const iv = setInterval(() => { mi = (mi + 1) % msgs.length; setThinkingMsg(msgs[mi]) }, 2000)
 
     try {
+      await waitForVoice()
       const resp = await interviewAPI.submitAnswer({
         session_id: sessionId, question_id: adaptiveQ.id,
         answer_text: answer, selected_option: null, language: 'python',
@@ -858,6 +925,8 @@ export default function InterviewSession() {
                 <div className="flex-between" style={{ marginTop: 18, flexWrap: 'wrap', gap: 12 }}>
                   <span className="text-muted tabular" style={{ fontSize: '0.9rem' }}>
                     {answer.split(/\s+/).filter(Boolean).length} words
+                    {voiceStatus === 'analyzing' && ' · Analyzing your voice…'}
+                    {voiceStatus === 'done' && ' · Voice confidence recorded'}
                   </span>
                   <button onClick={handleAdaptiveSubmit} disabled={submitting || !answer.trim()} className="btn btn-primary">
                     {submitting

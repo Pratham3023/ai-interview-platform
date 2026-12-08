@@ -84,6 +84,15 @@ export const interviewAPI = {
   submitAnswer: (data) => api.post('/api/interview/answer', data),
   submitBatchAnswers: (data) => api.post('/api/interview/batch-answers', data),
   sectionTimeout: (data) => api.post('/api/interview/section-timeout', data),
+  voiceAnalysis: (sessionId, questionId, wavBlob) => {
+    const form = new FormData()
+    form.append('session_id', sessionId)
+    form.append('question_id', questionId)
+    form.append('audio', wavBlob, 'answer.wav')
+    return api.post('/api/interview/voice-analysis', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  },
   getSession: (sessionId) => api.get(`/api/interview/${sessionId}`),
   resumeSession: (sessionId) => api.get(`/api/interview/${sessionId}/resume`),
   listSessions: () => api.get('/api/interview'),

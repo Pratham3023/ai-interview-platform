@@ -14,6 +14,8 @@ import { Wordmark, Turn } from '../components/Marks'
 import { Reveal, Stagger, StaggerItem } from '../components/Reveal'
 import { Tilt, CountUp, GrowBar, useSpotlight, MotionToggle, Magnetic, MaskHeading } from '../components/Motion'
 import Starfield from '../components/Starfield'
+import Intro, { shouldPlayIntro } from '../components/Intro'
+import Forge, { ForgeStatic } from '../components/Forge'
 
 const ROUNDS = [
   { icon: FileText, title: 'Upload your resume', meta: 'PDF · about a minute',
@@ -109,7 +111,7 @@ function Spark() {
   )
 }
 
-function WidgetCard({ i, className = '', children, scrollY, reduce }) {
+function WidgetCard({ i, className = '', children, scrollY, reduce, ready }) {
   const s = SCATTER[i]
   const z = useTransform(scrollY, [0, 700], [0, DEPTH[i]])
   return (
@@ -117,7 +119,7 @@ function WidgetCard({ i, className = '', children, scrollY, reduce }) {
       className={'w-card ' + className}
       style={reduce ? undefined : { z }}
       initial={reduce ? false : { opacity: 0, x: s.x, y: s.y, z: s.z, rotateX: s.rx, rotateY: s.ry, rotateZ: s.rz }}
-      animate={reduce ? undefined : { opacity: 1, x: 0, y: 0, z: 0, rotateX: 0, rotateY: 0, rotateZ: 0 }}
+      animate={reduce || !ready ? undefined : { opacity: 1, x: 0, y: 0, z: 0, rotateX: 0, rotateY: 0, rotateZ: 0 }}
       transition={{ delay: 0.75 + i * 0.07, type: 'spring', stiffness: 70, damping: 16, mass: 0.9 }}
     >
       {children}
@@ -125,19 +127,19 @@ function WidgetCard({ i, className = '', children, scrollY, reduce }) {
   )
 }
 
-function HeroWidgets({ scrollY, reduce }) {
+function HeroWidgets({ scrollY, reduce, ready }) {
   const tilt = useTransform(scrollY, [0, 700], [6, 16])
   const lift = useTransform(scrollY, [0, 700], [0, -40])
   return (
     <motion.div className="w-board" style={reduce ? undefined : { rotateX: tilt, y: lift }} aria-hidden="true">
-      <WidgetCard i={0} className="w-a" scrollY={scrollY} reduce={reduce}>
+      <WidgetCard i={0} className="w-a" scrollY={scrollY} reduce={reduce} ready={ready}>
         <span className="w-label">Overall score</span>
         <span className="w-big"><CountUp value={68} /><small> / 100</small></span>
         <span className="w-delta">+12 since last attempt</span>
         <Spark />
       </WidgetCard>
 
-      <WidgetCard i={1} className="w-b" scrollY={scrollY} reduce={reduce}>
+      <WidgetCard i={1} className="w-b" scrollY={scrollY} reduce={reduce} ready={ready}>
         <span className="w-icon"><Brain size={18} strokeWidth={1.6} /></span>
         <span className="w-label">Aptitude round</span>
         <div className="w-timer">
@@ -146,7 +148,7 @@ function HeroWidgets({ scrollY, reduce }) {
         </div>
       </WidgetCard>
 
-      <WidgetCard i={2} className="w-c is-feature" scrollY={scrollY} reduce={reduce}>
+      <WidgetCard i={2} className="w-c is-feature" scrollY={scrollY} reduce={reduce} ready={ready}>
         <div className="w-row">
           <span className="w-label">Follow-up 3 of 5</span>
           <span className="w-live"><i /> Listening</span>
@@ -156,7 +158,7 @@ function HeroWidgets({ scrollY, reduce }) {
         <div className="w-wave">{Array.from({ length: 22 }).map((_, k) => <i key={k} style={{ '--i': k }} />)}</div>
       </WidgetCard>
 
-      <WidgetCard i={3} className="w-d" scrollY={scrollY} reduce={reduce}>
+      <WidgetCard i={3} className="w-d" scrollY={scrollY} reduce={reduce} ready={ready}>
         <span className="w-label">Topics</span>
         {PREVIEW_TOPICS.map(t => (
           <div key={t.topic} className={'w-bar' + (t.weak ? ' is-weak' : '')}>
@@ -165,19 +167,19 @@ function HeroWidgets({ scrollY, reduce }) {
         ))}
       </WidgetCard>
 
-      <WidgetCard i={4} className="w-e" scrollY={scrollY} reduce={reduce}>
+      <WidgetCard i={4} className="w-e" scrollY={scrollY} reduce={reduce} ready={ready}>
         <span className="w-icon"><Code2 size={18} strokeWidth={1.6} /></span>
         <span className="w-label">Coding round</span>
         <span className="w-ok"><CheckCircle2 size={16} /> 8 of 8 tests passed</span>
         <pre className="w-code"><span className="k">return</span> [seen[t - n], i]</pre>
       </WidgetCard>
 
-      <WidgetCard i={5} className="w-f" scrollY={scrollY} reduce={reduce}>
+      <WidgetCard i={5} className="w-f" scrollY={scrollY} reduce={reduce} ready={ready}>
         <span className="w-label">Verdict</span>
         <p className="w-verdict">You’re close. Networking and OS are holding you back.</p>
       </WidgetCard>
 
-      <WidgetCard i={6} className="w-g" scrollY={scrollY} reduce={reduce}>
+      <WidgetCard i={6} className="w-g" scrollY={scrollY} reduce={reduce} ready={ready}>
         <span className="w-label">Study plan</span>
         <ol className="w-plan">
           <li><b>1</b>OSI and TCP/IP layers</li>
@@ -408,17 +410,20 @@ export default function Landing() {
   const startLabel = user ? 'Start a new interview' : 'Start practising'
   const reduce = useReducedMotion()
   const wide = useMedia('(min-width: 980px)')
+  // opening titles: once per session, never with reduced motion
+  const [introOn, setIntroOn] = useState(() => !reduce && shouldPlayIntro())
+  const ready = !introOn
   const spot = useSpotlight()
 
   const { scrollYProgress: pageProgress, scrollY } = useScroll()
 
   // Weighted, inertial scrolling on this page only; the app pages keep native scrolling
   useEffect(() => {
-    if (reduce) return
+    if (reduce || !ready) return
     const lenis = new Lenis({ lerp: 0.1, anchors: { offset: -80 } })
     let id = requestAnimationFrame(function raf(t) { lenis.raf(t); id = requestAnimationFrame(raf) })
     return () => { cancelAnimationFrame(id); lenis.destroy() }
-  }, [reduce])
+  }, [reduce, ready])
 
   // Hero: the arch of light sinks and the headline lifts away as you scroll
   const archY = useTransform(scrollY, [0, 700], [0, 120])
@@ -446,13 +451,14 @@ export default function Landing() {
 
   const intro = (d = 0) => reduce ? {} : {
     initial: { opacity: 0, y: 24, filter: 'blur(10px)' },
-    animate: { opacity: 1, y: 0, filter: 'blur(0px)' },
+    animate: ready ? { opacity: 1, y: 0, filter: 'blur(0px)' } : undefined,
     transition: { duration: 0.9, delay: d, ease: [0.16, 1, 0.3, 1] },
   }
 
   return (
     <div className="lp">
       <Starfield reduced={reduce} />
+      {introOn && !reduce && <Intro onDone={() => setIntroOn(false)} />}
       {!reduce && <motion.div className="scroll-progress" style={{ scaleX: pageProgress }} aria-hidden="true" />}
 
       {!user && (
@@ -500,7 +506,7 @@ export default function Landing() {
           </motion.div>
 
           <div className="w-stage">
-            <HeroWidgets scrollY={scrollY} reduce={reduce} />
+            <HeroWidgets scrollY={scrollY} reduce={reduce} ready={ready} />
           </div>
         </div>
         <Dial href={startHref} />
@@ -525,6 +531,11 @@ export default function Landing() {
             )
           })}
         </Stagger>
+      </section>
+
+      {/* ── Forged as you scroll ── */}
+      <section className="lp-forge" aria-label="How an interview comes together">
+        {wide && !reduce ? <Forge /> : <ForgeStatic />}
       </section>
 
       {/* ── How it works ── */}

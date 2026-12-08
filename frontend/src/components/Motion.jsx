@@ -178,3 +178,74 @@ export function MotionToggle({ className = '' }) {
     </button>
   )
 }
+
+/**
+ * Pulls its child a few pixels toward the pointer while hovered, then springs
+ * back. Used on the main call to action. Off for touch and reduced motion.
+ */
+export function Magnetic({ strength = 0.28, className = '', children }) {
+  const reduce = useReducedMotion()
+  const x = useMotionValue(0)
+  const y = useMotionValue(0)
+  const sx = useSpring(x, { stiffness: 180, damping: 15, mass: 0.4 })
+  const sy = useSpring(y, { stiffness: 180, damping: 15, mass: 0.4 })
+  if (reduce) return <span className={'magnetic ' + className}>{children}</span>
+  const onMove = (e) => {
+    if (!finePointer()) return
+    const r = e.currentTarget.getBoundingClientRect()
+    x.set((e.clientX - (r.left + r.width / 2)) * strength)
+    y.set((e.clientY - (r.top + r.height / 2)) * strength)
+  }
+  const reset = () => { x.set(0); y.set(0) }
+  return (
+    <motion.span className={'magnetic ' + className} style={{ x: sx, y: sy }} onPointerMove={onMove} onPointerLeave={reset}>
+      {children}
+    </motion.span>
+  )
+}
+
+/**
+ * A heading whose words slide up from behind a mask, one after another,
+ * the first time it scrolls into view. Screen readers get the plain text.
+ */
+export function MaskHeading({ as = 'h2', text, className = '', delay = 0 }) {
+  const reduce = useReducedMotion()
+  const Tag = motion[as]
+  const words = text.split(' ')
+  if (reduce) { const Plain = as; return <Plain className={className}>{text}</Plain> }
+  return (
+    <Tag
+      className={'mask-heading ' + className}
+      aria-label={text}
+      initial="hidden"
+      whileInView="show"
+      viewport={{ once: true, amount: 0.6 }}
+      variants={{ hidden: {}, show: { transition: { staggerChildren: 0.055, delayChildren: delay } } }}
+    >
+      {words.map((w, i) => (
+        <React.Fragment key={i}>
+          <span className="mask-word" aria-hidden="true">
+            <motion.span
+              className="mask-word-inner"
+              variants={{
+                hidden: { y: '108%', rotate: 4 },
+                show: { y: '0%', rotate: 0, transition: { duration: 0.95, ease: [0.19, 1, 0.22, 1] } },
+              }}
+            >{w}</motion.span>
+          </span>{i < words.length - 1 ? ' ' : ''}
+        </React.Fragment>
+      ))}
+    </Tag>
+  )
+}
+
+/** An editorial section label: a mono index, a hairline, then the name. */
+export function Kicker({ n, children, className = '' }) {
+  return (
+    <span className={'kicker ' + className}>
+      <span className="kicker-n">{n}</span>
+      <span className="kicker-rule" aria-hidden="true" />
+      <span>{children}</span>
+    </span>
+  )
+}

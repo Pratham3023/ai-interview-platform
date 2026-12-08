@@ -1,16 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { motion, useScroll, useTransform, useMotionValueEvent } from 'framer-motion'
+import { motion, useScroll, useTransform, useSpring, useMotionValueEvent } from 'framer-motion'
+import Lenis from 'lenis'
 import { useReducedMotion } from '../context/MotionPref'
 import {
   LayoutDashboard, FileText, Map, Settings, Brain, Briefcase, MessagesSquare, Code2,
-  FileBarChart, Timer, Mic, AudioLines, Route, Sparkles, ArrowRight, Server, Database,
+  FileBarChart, Timer, Mic, AudioLines, Route, ScanText, ArrowRight, Server, Database,
   Monitor, Layers, BarChart3, Bot, Cloud, Workflow, Network, Cpu, Terminal,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { Wordmark, Turn, Eclipse } from '../components/Marks'
 import { Reveal, Stagger, StaggerItem } from '../components/Reveal'
-import { Tilt, CountUp, GrowBar, useSpotlight, usePointerParallax, MotionToggle } from '../components/Motion'
+import { Tilt, CountUp, GrowBar, useSpotlight, usePointerParallax, MotionToggle, Magnetic, MaskHeading, Kicker } from '../components/Motion'
+import Ridgelines from '../components/Ridgelines'
 import Circuit from '../components/Circuit'
 import Backdrop from '../components/Backdrop'
 
@@ -30,11 +32,11 @@ const ROUNDS = [
 ]
 
 const FEATURES = [
-  { icon: Sparkles, title: 'Questions from your resume', body: 'Skills you list become the topics you’re asked about.', wide: true, demo: 'skills' },
+  { icon: ScanText, title: 'Questions from your resume', body: 'Skills you list become the topics you’re asked about.', wide: true, demo: 'skills' },
   { icon: Timer, title: 'Timed like the real thing', body: 'Each section has its own clock. Run out and it moves on.', demo: 'timer' },
   { icon: AudioLines, title: 'Speak your answers', body: 'Dictate follow-ups and get a read on how confident you sounded.', demo: 'wave' },
   { icon: Terminal, title: 'A real code editor', body: 'Syntax highlighting, sample runs and hidden test cases.', demo: 'code' },
-  { icon: Route, title: 'A study plan, basics first', body: 'Weak topics ordered so each one builds on the last.', wide: true, demo: 'plan' },
+  { icon: Route, title: 'A study plan, basics first', body: 'Weak topics ordered so each one builds on the last.', demo: 'plan' },
 ]
 
 const PREVIEW_TOPICS = [
@@ -60,7 +62,7 @@ const STATS = [
 ]
 
 const TICKER = [
-  { icon: Sparkles, text: 'Resume-aware questions' }, { icon: Timer, text: 'Section timers' },
+  { icon: ScanText, text: 'Resume-aware questions' }, { icon: Timer, text: 'Section timers' },
   { icon: Code2, text: 'Real code editor' }, { icon: Mic, text: 'Spoken answers' },
   { icon: AudioLines, text: 'Voice confidence' }, { icon: MessagesSquare, text: 'Deep-dive follow-ups' },
   { icon: FileBarChart, text: 'Scored report' }, { icon: Route, text: 'Study plan' },
@@ -134,27 +136,44 @@ function AppPreview() {
 /* ── Rounds: a 3D card deck that deals itself as you scroll ─────── */
 function DeckCard({ round, i, pos, n }) {
   const Icon = round.icon
+  // d > 0: still waiting in the pile; d < 0: already dealt
   const transform = useTransform(pos, v => {
     const d = i - v
     if (d >= 0) {
-      // waiting in the stack: further back, a little higher, tipped away
-      const k = Math.min(d, 3)
-      return `translate3d(0, ${-k * 34}px, ${-k * 110}px) rotateX(${k * 5}deg)`
+      // the pile fans back and up, each card turned a hair off square like a real stack
+      const k = Math.min(d, 3.2)
+      const ease = 1 - Math.pow(1 - Math.min(d, 1), 3)
+      const z = -k * 90
+      const y = -k * 26
+      const rz = (i % 2 ? 1 : -1) * Math.min(d, 2) * 1.6
+      const rx = ease * 6 + k * 2
+      return `translate3d(0, ${y}px, ${z}px) rotateX(${rx}deg) rotateZ(${rz}deg)`
     }
-    // dealt: flips forward and drops out of the way
-    const k = Math.min(-d, 1.4)
-    return `translate3d(0, ${k * 140}px, ${k * 160}px) rotateX(${-k * 62}deg)`
+    // dealt: picked up toward you and carried off the top, turning slightly as it goes
+    const k = Math.min(-d, 1.3)
+    const lift = 1 - Math.pow(1 - Math.min(-d, 1), 2.2)
+    return `translate3d(${-k * 28}px, ${-lift * 330}px, ${lift * 90}px) rotateX(${-lift * 22}deg) rotateZ(${-k * 6}deg)`
   })
   const opacity = useTransform(pos, v => {
     const d = i - v
-    if (d >= 0) return Math.max(0, 1 - d * 0.28)
-    return Math.max(0, 1 + d * 1.6)
+    if (d >= 0) return d > 3.2 ? 0 : 1
+    // stays solid while it's carried up, then fades once it has cleared the next card
+    return Math.max(0, Math.min(1, (1 + d) / 0.45))
   })
-  const glow = useTransform(pos, v => Math.max(0, 1 - Math.abs(i - v) * 1.6))
+  // cards further back sink into shadow instead of turning see-through
+  const shade = useTransform(pos, v => {
+    const d = i - v
+    return d > 0 ? Math.min(0.78, d * 0.3) : 0
+  })
+  const glow = useTransform(pos, v => Math.max(0, 1 - Math.abs(i - v) * 1.8))
+  // big numeral drifts against the card for a little inner depth
+  const numY = useTransform(pos, v => (i - v) * 40)
 
   return (
     <motion.article className="deck-card" style={{ transform, opacity, zIndex: n - i }} aria-hidden="true">
+      <motion.span className="deck-card-shade" style={{ opacity: shade }} />
       <motion.span className="deck-card-glow" style={{ opacity: glow }} />
+      <span className="deck-card-clip"><motion.span className="deck-card-num" style={{ y: numY }}>{String(i + 1).padStart(2, '0')}</motion.span></span>
       <div className="deck-card-top">
         <span className="icon-chip icon-chip-lg"><Icon size={22} strokeWidth={1.6} /></span>
         <span className="deck-card-step">{String(i + 1).padStart(2, '0')} / {String(n).padStart(2, '0')}</span>
@@ -171,18 +190,20 @@ function RoundsDeck() {
   const n = ROUNDS.length
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] })
   // hold on the first and last card for a moment
-  const pos = useTransform(scrollYProgress, [0.04, 0.94], [0, n - 1], { clamp: true })
-  const fill = useTransform(scrollYProgress, [0.04, 0.94], ['0%', '100%'])
+  const raw = useTransform(scrollYProgress, [0.04, 0.94], [0, n - 1], { clamp: true })
+  // a soft spring between scroll and cards, so a flick of the wheel glides instead of jumping
+  const pos = useSpring(raw, { stiffness: 90, damping: 22, mass: 0.5, restDelta: 0.0005 })
+  const fill = useTransform(pos, [0, n - 1], ['0%', '100%'])
   const [active, setActive] = useState(0)
-  useMotionValueEvent(pos, 'change', v => setActive(Math.min(n - 1, Math.max(0, Math.round(v)))))
+  useMotionValueEvent(pos, 'change', v => setActive(Math.min(n - 1, Math.max(0, Math.floor(v + 0.45)))))
 
   return (
     <div className="deck-scroll" ref={ref} style={{ height: `${n * 75 + 40}vh` }}>
       <div className="deck-sticky">
         <div className="container deck-layout">
           <div className="deck-copy">
-            <span className="eyebrow"><Sparkles size={14} /> How it works</span>
-            <h2>One sitting, six steps, start to finish</h2>
+            <Kicker n="01">How it works</Kicker>
+            <MaskHeading text="One sitting, six steps, start to finish" />
             <p className="section-lede">About 37 questions. Leave whenever you need to; your answers are saved.</p>
             <ol className="deck-steps">
               <motion.span className="deck-steps-fill" style={{ height: fill }} aria-hidden="true" />
@@ -200,7 +221,8 @@ function RoundsDeck() {
           </div>
           <div className="deck-stage">
             <div className="deck-floor" aria-hidden="true" />
-            {ROUNDS.map((r, i) => <DeckCard key={r.title} round={r} i={i} pos={pos} n={n} />)}
+            {/* back to front, so paint order matches depth */}
+            {ROUNDS.map((r, i) => ({ r, i })).reverse().map(({ r, i }) => <DeckCard key={r.title} round={r} i={i} pos={pos} n={n} />)}
           </div>
         </div>
       </div>
@@ -212,8 +234,8 @@ function RoundsGrid() {
   return (
     <div className="container section">
       <Reveal className="section-head">
-        <span className="eyebrow"><Sparkles size={14} /> How it works</span>
-        <h2>One sitting, six steps, start to finish</h2>
+        <Kicker n="01">How it works</Kicker>
+        <MaskHeading text="One sitting, six steps, start to finish" />
         <p className="section-lede">About 37 questions. Leave whenever you need to; your answers are saved.</p>
       </Reveal>
       <Stagger as="ol" className="steps steps-6" gap={0.08}>
@@ -286,6 +308,33 @@ export default function Landing() {
 
   // Whole-page progress bar
   const { scrollYProgress: pageProgress, scrollY } = useScroll()
+  const scrollRef = useRef(0)
+  useMotionValueEvent(scrollY, 'change', v => { scrollRef.current = v })
+
+  // Weighted, inertial scrolling on this page only. Native scrolling comes back
+  // on every other page (the interview and code editor never see this).
+  useEffect(() => {
+    if (reduce) return
+    const lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.95, anchors: { offset: -72 } })
+    let id = requestAnimationFrame(function raf(t) { lenis.raf(t); id = requestAnimationFrame(raf) })
+    return () => { cancelAnimationFrame(id); lenis.destroy() }
+  }, [reduce])
+
+  // A soft light that trails the cursor across the page
+  const lightRef = useRef(null)
+  useEffect(() => {
+    if (reduce || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return
+    let x = innerWidth / 2, y = innerHeight / 3, tx = x, ty = y, id
+    const onMove = e => { tx = e.clientX; ty = e.clientY }
+    const tick = () => {
+      x += (tx - x) * 0.09; y += (ty - y) * 0.09
+      if (lightRef.current) lightRef.current.style.transform = `translate3d(${x}px, ${y}px, 0)`
+      id = requestAnimationFrame(tick)
+    }
+    window.addEventListener('pointermove', onMove, { passive: true })
+    id = requestAnimationFrame(tick)
+    return () => { cancelAnimationFrame(id); window.removeEventListener('pointermove', onMove) }
+  }, [reduce])
 
   // Hero drifts up and fades as you scroll away; the circuit lags behind for depth
   const heroY        = useTransform(scrollY, [0, 600], [0, -110])
@@ -293,6 +342,8 @@ export default function Landing() {
   const circuitY     = useTransform(scrollY, [0, 600], [0, -40])
   const circuitScale = useTransform(scrollY, [0, 600], [1, 1.08])
   const flareY       = useTransform(scrollY, [0, 600], [0, 140])
+  const ridgeY       = useTransform(scrollY, [0, 700], [0, 120])
+  const ridgeO       = useTransform(scrollY, [0, 700], [1, 0.35])
 
   // The circuit leans toward the pointer, like a board on a desk
   const par = usePointerParallax(1)
@@ -327,6 +378,7 @@ export default function Landing() {
   return (
     <div>
       <Backdrop />
+      {!reduce && <div className="cursor-light" ref={lightRef} aria-hidden="true" />}
       <div className="page-layer">
       {!reduce && <motion.div className="scroll-progress" style={{ scaleX: pageProgress }} aria-hidden="true" />}
 
@@ -351,6 +403,9 @@ export default function Landing() {
 
       <section className={'hero2' + (user ? ' under-appnav' : '')}>
         <motion.div className="hero2-flare" aria-hidden="true" style={reduce ? undefined : { y: flareY }} />
+        <motion.div className="hero2-ridges" aria-hidden="true" style={reduce ? undefined : { y: ridgeY, opacity: ridgeO }}>
+          <Ridgelines reduced={reduce} scrollRef={scrollRef} />
+        </motion.div>
 
         <motion.div className="container hero2-content" style={reduce ? undefined : { y: heroY, opacity: heroOpacity, x: copyX }}>
           <motion.div {...heroIntro}>
@@ -374,7 +429,7 @@ export default function Landing() {
               and the questions get harder; struggle and they dig in. Then see exactly what to fix.
             </motion.p>
             <motion.div variants={introItem} className="hero-actions">
-              <Link to={startHref} className="btn btn-primary btn-lg btn-arrow">{startLabel} <ArrowRight size={18} /></Link>
+              <Magnetic><Link to={startHref} className="btn btn-primary btn-lg btn-arrow">{startLabel} <ArrowRight size={18} /></Link></Magnetic>
               <a href="#how" className="btn btn-secondary btn-lg">See how it works</a>
             </motion.div>
           </motion.div>
@@ -409,8 +464,8 @@ export default function Landing() {
       <section id="features" className="section">
         <div className="container">
           <Reveal className="section-head center">
-            <span className="eyebrow"><Sparkles size={14} /> Features</span>
-            <h2>Everything a real interview throws at you</h2>
+            <Kicker n="02">Features</Kicker>
+            <MaskHeading text="Everything a real interview throws at you" />
             <p className="section-lede">Built to feel like the room, not a quiz.</p>
           </Reveal>
           <Stagger className="bento" gap={0.08} onPointerMove={spot}>
@@ -444,8 +499,8 @@ export default function Landing() {
 
       <section id="report" className="showcase">
         <Reveal className="container section-head center">
-          <span className="eyebrow"><FileBarChart size={14} /> The report</span>
-          <h2>Then you get the report</h2>
+          <Kicker n="03">The report</Kicker>
+          <MaskHeading text="Then you get the report" />
           <p className="section-lede">A straight verdict, scores by topic, and a study plan that starts with the basics.</p>
         </Reveal>
         <Eclipse />
@@ -464,8 +519,8 @@ export default function Landing() {
       <section id="follow-ups" className="section" style={{ paddingTop: 0 }}>
         <div className="container split">
           <Reveal>
-            <span className="eyebrow"><MessagesSquare size={14} /> Follow-ups</span>
-            <h2>Follow-ups that react to what you said</h2>
+            <Kicker n="04">Follow-ups</Kicker>
+            <MaskHeading text="Follow-ups that react to what you said" />
             <p>
               The deep-dive questions aren’t from a fixed list. Each one is written from
               your resume and from the topics you found hardest in the
@@ -495,8 +550,8 @@ export default function Landing() {
       <section id="roles" className="section" style={{ paddingTop: 0 }}>
         <div className="container">
           <Reveal className="section-head center">
-            <span className="eyebrow"><Briefcase size={14} /> Roles</span>
-            <h2>Built for the role you want</h2>
+            <Kicker n="05">Roles</Kicker>
+            <MaskHeading text="Built for the role you want" />
             <p className="section-lede">Role questions and follow-ups change with your pick. Not listed? Type your own.</p>
           </Reveal>
         </div>
@@ -520,10 +575,11 @@ export default function Landing() {
 
       <section className="closing" ref={closingRef}>
         <Reveal className="container" style={{ position: 'relative', zIndex: 1 }}>
-          <h2>Make your next interview a rehearsal.</h2>
+          <MaskHeading text="Make your next interview a rehearsal." />
           <p>Free. All you need is a PDF of your resume.</p>
-          <Link to={startHref} className="btn btn-primary btn-lg btn-arrow">{startLabel} <ArrowRight size={18} /></Link>
+          <Magnetic><Link to={startHref} className="btn btn-primary btn-lg btn-arrow">{startLabel} <ArrowRight size={18} /></Link></Magnetic>
         </Reveal>
+        <div className="closing-ridges" aria-hidden="true"><Ridgelines reduced={reduce} scrollRef={scrollRef} /></div>
         <motion.div className="closing-planet" style={reduce ? undefined : { y: planetY }}>
           <Eclipse />
         </motion.div>

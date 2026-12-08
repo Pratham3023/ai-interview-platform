@@ -1603,3 +1603,71 @@ html { scroll-behavior: smooth; } html.reduce-motion { scroll-behavior: auto; }
   .navbar-link svg, .navbar .motion-toggle, .navbar-avatar { display: none; }
   .navbar-right { gap: var(--s1); }
 }
+
+/* ── v5 — signal ridgelines, editorial labels, masked headings ───────── */
+
+/* Lenis takes over scrolling on the landing page */
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
+.lenis.lenis-stopped { overflow: clip; }
+
+/* Ridgelines: a landscape of voice signals under the hero and the closing */
+.ridgelines { display: block; width: 100%; height: 100%; }
+.hero2-ridges {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 62%; z-index: 0; pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 34%, #000 78%, transparent 100%);
+          mask-image: linear-gradient(to bottom, transparent 0%, #000 34%, #000 78%, transparent 100%);
+  opacity: 0.9;
+}
+.hero2-content, .hero2-circuit { z-index: 1; }
+.closing-ridges {
+  position: absolute; left: 0; right: 0; bottom: 120px; height: 360px; z-index: 0; pointer-events: none; opacity: 0.55;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 40%, #000 70%, transparent);
+          mask-image: linear-gradient(to bottom, transparent, #000 40%, #000 70%, transparent);
+}
+
+/* A light that trails the cursor, blended so it only lifts what's already there */
+.cursor-light {
+  position: fixed; left: 0; top: 0; z-index: 0; pointer-events: none;
+  width: 720px; height: 720px; margin: -360px 0 0 -360px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(235, 238, 248, 0.075), rgba(235, 238, 248, 0.03) 45%, transparent 70%);
+  mix-blend-mode: screen; will-change: transform;
+}
+
+/* Editorial label: 01 ── How it works */
+.kicker {
+  display: inline-flex; align-items: center; gap: 12px; margin-bottom: var(--s5, 1.25rem);
+  font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted);
+}
+.kicker-n { color: var(--text); font-weight: 500; }
+.kicker-rule { width: 44px; height: 1px; background: linear-gradient(90deg, rgba(255,255,255,0.7), rgba(255,255,255,0.12)); }
+.section-head.center .kicker { justify-content: center; }
+
+/* Headings that rise out of a mask */
+.mask-heading { text-wrap: balance; }
+.mask-word { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.12em; margin-bottom: -0.12em; }
+.mask-word-inner { display: inline-block; transform-origin: 0 100%; will-change: transform; }
+
+/* Magnetic wrapper keeps the button inline */
+.magnetic { display: inline-flex; will-change: transform; }
+
+/* Deck: big ghost numeral behind each card's text */
+.deck-card { will-change: transform, opacity; }
+.deck-card-shade { position: absolute !important; inset: -1px; z-index: 3 !important; border-radius: inherit; background: #050507; pointer-events: none; }
+.deck-card-clip { position: absolute !important; inset: 0; z-index: 0 !important; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.deck-card-num {
+  position: absolute !important; right: -0.04em; bottom: -0.22em; z-index: 0; pointer-events: none;
+  font-size: clamp(9rem, 16vw, 15rem); font-weight: 600; line-height: 1; letter-spacing: -0.06em;
+  color: transparent; -webkit-text-stroke: 1px rgba(255,255,255,0.13);
+  background: linear-gradient(180deg, rgba(255,255,255,0.07), transparent 70%); -webkit-background-clip: text; background-clip: text;
+}
+.deck-card > :not(.deck-card-glow):not(.deck-card-clip):not(.deck-card-shade) { z-index: 1; }
+.deck-stage { perspective: 1600px; perspective-origin: 50% 30%; }
+
+html.reduce-motion .cursor-light { display: none; }
+html.reduce-motion .mask-word-inner { transform: none !important; }
+/* gradient text can't paint through transformed children, so each word carries its own */
+.mask-heading { background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; color: var(--text) !important; }
+.mask-word-inner { background: linear-gradient(180deg, #FFFFFF 35%, #ABABB5 100%); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 0.02em; }
+.bento-cell:not(.is-wide) .demo-plan { grid-template-columns: minmax(0, 1fr); }

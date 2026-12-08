@@ -27,53 +27,104 @@ export function Mark({ size = 26 }) {
 const initials = (name = '') => name.split(/\s+/).filter(Boolean).slice(0, 2).map(s => s[0].toUpperCase()).join('') || '?'
 
 /**
- * Framed dashboard canvas: pill icon rail on the left (bottom bar on phones),
- * greeting header with search and round icon buttons, and a crossfading body.
+ * Framed dashboard canvas. Two shells on one frame:
+ *  - user:  the reel's pill icon rail (bottom bar on phones) and a greeting header;
+ *  - admin: a labelled console sidebar in groups, a live status strip and denser cards.
+ * The active marker slides between items, and each section's cards rise in turn.
  */
-export default function Shell({ nav, active, onNav, title, subtitle, search, tools, home = '/', viewKey, children }) {
+export default function Shell({ variant = 'user', nav, active, onNav, title, subtitle, search, tools, home = '/', viewKey, status, children }) {
   const { user, logout } = useAuth()
-  const { reduced, toggle } = useMotionPref()
+  const { reduced, toggle, pref } = useMotionPref()
   const navigate = useNavigate()
   const signOut = () => { logout(); navigate('/') }
+  const admin = variant === 'admin'
+  const systemOff = reduced && pref === 'system'
 
   return (
-    <div className="dsh">
+    <div className={'dsh' + (admin ? ' dsh-admin' : ' dsh-user')}>
       <div className="dsh-frame">
-        <aside className="dsh-rail" aria-label="Sections">
-          <button type="button" className="dsh-logo" onClick={() => navigate(home)} aria-label="Back to the home page" style={{ background: 'none', border: 0, cursor: 'pointer' }}>
-            <Mark />
-          </button>
-          <nav className="dsh-pill">
-            {nav.map(n => {
-              const Icon = n.icon
-              return (
-                <button key={n.id} type="button" className={'dsh-ico' + (active === n.id ? ' is-on' : '')}
-                  data-tip={n.label} aria-label={n.label} aria-current={active === n.id ? 'page' : undefined}
-                  onClick={() => onNav(n.id)}>
-                  <Icon size={18} strokeWidth={1.8} />
-                  {n.badge ? <span className="dsh-badge">{n.badge}</span> : null}
-                </button>
-              )
-            })}
-          </nav>
-          <div className="dsh-pill">
-            <button type="button" className="dsh-ico" onClick={toggle}
-              data-tip={reduced ? 'Turn motion on' : 'Reduce motion'} aria-label={reduced ? 'Turn motion on' : 'Reduce motion'}>
-              {reduced ? <ZapOff size={17} strokeWidth={1.8} /> : <Zap size={17} strokeWidth={1.8} />}
+        {admin ? (
+          <aside className="dsh-side" aria-label="Sections">
+            <button type="button" className="dsh-brand" onClick={() => navigate(home)} aria-label="Back to the home page">
+              <Mark size={24} /><span><b>InterviewAI</b><small>Admin console</small></span>
             </button>
-            <button type="button" className="dsh-ico" onClick={signOut} data-tip="Sign out" aria-label="Sign out">
-              <LogOut size={17} strokeWidth={1.8} />
+            <nav>
+              {groupNav(nav).map(([group, items]) => (
+                <div key={group} className="dsh-group">
+                  <div className="dsh-group-h">{group}</div>
+                  {items.map(n => {
+                    const Icon = n.icon
+                    const on = active === n.id
+                    return (
+                      <button key={n.id} type="button" className={'dsh-item' + (on ? ' is-on' : '')}
+                        aria-current={on ? 'page' : undefined} onClick={() => onNav(n.id)} data-tip={n.label}>
+                        {on && <motion.span layoutId="dsh-admin-on" className="dsh-item-bg" transition={{ type: 'spring', stiffness: 520, damping: 40 }} />}
+                        <Icon size={17} strokeWidth={1.8} /><span className="dsh-item-l">{n.label}</span>
+                        {n.badge ? <span className="dsh-count">{n.badge}</span> : null}
+                      </button>
+                    )
+                  })}
+                </div>
+              ))}
+            </nav>
+            <div className="dsh-side-foot">
+              <button type="button" className="dsh-item" onClick={toggle} data-tip={reduced ? 'Turn motion on' : 'Reduce motion'}>
+                {reduced ? <ZapOff size={16} strokeWidth={1.8} /> : <Zap size={16} strokeWidth={1.8} />}<span className="dsh-item-l">{reduced ? 'Motion off' : 'Motion on'}</span>
+              </button>
+              <button type="button" className="dsh-item" onClick={signOut} data-tip="Sign out">
+                <LogOut size={16} strokeWidth={1.8} /><span className="dsh-item-l">Sign out</span>
+              </button>
+              <div className="dsh-me">
+                <span className="dsh-avatar sm" aria-hidden="true">{initials(user?.full_name)}</span>
+                <span className="dsh-item-l"><b>{user?.full_name}</b><small>{user?.email}</small></span>
+              </div>
+            </div>
+          </aside>
+        ) : (
+          <aside className="dsh-rail" aria-label="Sections">
+            <button type="button" className="dsh-logo" onClick={() => navigate(home)} aria-label="Back to the home page" style={{ background: 'none', border: 0, cursor: 'pointer' }}>
+              <Mark />
             </button>
-          </div>
-          <div className="dsh-avatar" title={user?.full_name} aria-hidden="true">{initials(user?.full_name)}</div>
-        </aside>
+            <nav className="dsh-pill">
+              {nav.map(n => {
+                const Icon = n.icon
+                const on = active === n.id
+                return (
+                  <button key={n.id} type="button" className={'dsh-ico' + (on ? ' is-on' : '')}
+                    data-tip={n.label} aria-label={n.label} aria-current={on ? 'page' : undefined}
+                    onClick={() => onNav(n.id)}>
+                    {on && <motion.span layoutId="dsh-user-on" className="dsh-ico-bg" transition={{ type: 'spring', stiffness: 520, damping: 38 }} />}
+                    <Icon size={18} strokeWidth={1.8} />
+                    {n.badge ? <span className="dsh-badge">{n.badge}</span> : null}
+                  </button>
+                )
+              })}
+            </nav>
+            <div className="dsh-pill">
+              <button type="button" className="dsh-ico" onClick={toggle}
+                data-tip={reduced ? 'Turn motion on' : 'Reduce motion'} aria-label={reduced ? 'Turn motion on' : 'Reduce motion'}>
+                {reduced ? <ZapOff size={17} strokeWidth={1.8} /> : <Zap size={17} strokeWidth={1.8} />}
+              </button>
+              <button type="button" className="dsh-ico" onClick={signOut} data-tip="Sign out" aria-label="Sign out">
+                <LogOut size={17} strokeWidth={1.8} />
+              </button>
+            </div>
+            <div className="dsh-avatar" title={user?.full_name} aria-hidden="true">{initials(user?.full_name)}</div>
+          </aside>
+        )}
 
         <main className="dsh-main">
+          {admin && status}
           <header className="dsh-head">
-            <div>
-              <h1>{title}</h1>
-              {subtitle && <p>{subtitle}</p>}
-            </div>
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.div key={viewKey + title} className="dsh-title"
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 14, clipPath: 'inset(0 0 100% 0)' }}
+                animate={{ opacity: 1, y: 0, clipPath: 'inset(0 0 0% 0)', transition: { duration: 0.42, ease: EASE } }}
+                exit={{ opacity: 0, transition: { duration: 0.1 } }}>
+                <h1>{title}</h1>
+                {subtitle && <p>{subtitle}</p>}
+              </motion.div>
+            </AnimatePresence>
             <div className="dsh-tools">
               {search && (
                 <label className="dsh-search">
@@ -86,6 +137,12 @@ export default function Shell({ nav, active, onNav, title, subtitle, search, too
               {tools}
             </div>
           </header>
+          {systemOff && (
+            <div className="dsh-hint" role="note">
+              <ZapOff size={14} /> Animations are off because your computer is set to reduce motion.
+              <button type="button" className="dsh-link" onClick={toggle}>Turn them on here</button>
+            </div>
+          )}
           <View k={viewKey}>{children}</View>
         </main>
       </div>
@@ -93,25 +150,85 @@ export default function Shell({ nav, active, onNav, title, subtitle, search, too
   )
 }
 
-/** Crossfade between sections: old view leaves faster than the new one arrives. */
+const groupNav = (nav) => {
+  const out = []
+  for (const n of nav) {
+    const g = n.group || 'Sections'
+    const last = out[out.length - 1]
+    if (last && last[0] === g) last[1].push(n); else out.push([g, [n]])
+  }
+  return out
+}
+
+/**
+ * Section swap. The old view fades out fast; the new one arrives and its cards
+ * rise in sequence (40ms apart, capped so the last starts by 360ms). Each card
+ * passes its start time to the charts inside it as --d, so bars grow and lines
+ * draw as their card lands, not behind it.
+ */
 export function View({ k, children }) {
   const reduce = useReducedMotion()
   return (
     <AnimatePresence mode="popLayout" initial={false}>
-      <motion.div key={k} className="dview"
-        initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8, filter: 'blur(6px)' }}
-        animate={{ opacity: 1, y: 0, filter: 'blur(0px)', transition: { duration: reduce ? 0.12 : 0.24, ease: EASE } }}
-        exit={{ opacity: 0, transition: { duration: 0.12, ease: EASE } }}>
-        {children}
+      <motion.div key={k} className="dview-wrap"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1, transition: { duration: reduce ? 0.16 : 0.12, ease: EASE } }}
+        exit={{ opacity: 0, transition: { duration: 0.1, ease: EASE } }}>
+        <Stagger reduce={reduce}>{children}</Stagger>
       </motion.div>
     </AnimatePresence>
   )
 }
 
+function Stagger({ reduce, children }) {
+  const ref = React.useRef(null)
+  // runs after every render, so cards that arrive later (after data loads) get their start time too
+  React.useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.querySelectorAll('.dsh-card, .dsk').forEach((c, i) => {
+      if (!c.style.getPropertyValue('--d')) c.style.setProperty('--d', `${Math.min(i * 45, 360)}ms`)
+    })
+  })
+  return <div ref={ref} className={'dview enter' + (reduce ? ' calm' : '')}>{children}</div>
+}
+
+/** A number that counts up to its value once, then follows changes. */
+export function Num({ value, decimals = 0, duration = 700 }) {
+  const reduce = useReducedMotion()
+  const [shown, setShown] = React.useState(reduce ? value : 0)
+  const from = React.useRef(0)
+  React.useEffect(() => {
+    if (typeof value !== 'number' || Number.isNaN(value)) return
+    if (reduce) { setShown(value); from.current = value; return }
+    let raf, t0
+    const a = from.current
+    const tick = (t) => {
+      if (!t0) t0 = t
+      const k = Math.min(1, (t - t0) / duration)
+      const v = a + (value - a) * (1 - Math.pow(1 - k, 4))
+      setShown(v)
+      if (k < 1) raf = requestAnimationFrame(tick); else from.current = value
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [value, reduce, duration])
+  if (typeof value !== 'number' || Number.isNaN(value)) return value ?? '–'
+  return <>{shown.toFixed(decimals)}</>
+}
+
+/** Pointer-following sheen on cards (fine pointers only; CSS does the drawing). */
+const glow = (e) => {
+  if (e.pointerType !== 'mouse') return
+  const r = e.currentTarget.getBoundingClientRect()
+  e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`)
+  e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`)
+}
+
 /** Card wrapper with a heading row. */
 export function Card({ title, sub, action, className = '', children, ...rest }) {
   return (
-    <section className={'dsh-card ' + className} {...rest}>
+    <section className={'dsh-card ' + className} onPointerMove={glow} {...rest}>
       {(title || action) && (
         <div className="dsh-card-h">
           <div>
@@ -141,14 +258,14 @@ export function Kpi({ icon: Icon, label, value, unit, delta, deltaSuffix, note, 
   const digits = deltaSuffix === '%' ? 0 : 1
   const Tag = onClick ? 'button' : 'section'
   return (
-    <Tag className="dsh-card" onClick={onClick} type={onClick ? 'button' : undefined}
+    <Tag className="dsh-card kpi" onClick={onClick} onPointerMove={glow} type={onClick ? 'button' : undefined}
       style={onClick ? { textAlign: 'left', cursor: 'pointer', font: 'inherit', color: 'inherit', width: '100%' } : undefined}>
       <div className="kpi-top">
         <span className="kpi-ic">{Icon && <Icon size={18} strokeWidth={1.7} />}</span>
         <span className="kpi-label">{label}</span>
       </div>
       <div className="kpi-row">
-        <span className="kpi-val">{value}{unit && <small>{unit}</small>}</span>
+        <span className="kpi-val">{typeof value === 'number' ? <Num value={value} decimals={Number.isInteger(value) ? 0 : 1} /> : value}{unit && <small>{unit}</small>}</span>
         {delta !== undefined && <Delta value={delta} suffix={deltaSuffix} invert={invert} digits={digits} />}
         {note && <span className="kpi-note">{note}</span>}
       </div>

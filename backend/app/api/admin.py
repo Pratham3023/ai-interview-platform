@@ -447,7 +447,7 @@ async def coding_monitor(db: AsyncIOMotorDatabase = Depends(get_mongo_db), admin
                     "question_id": a.get("question_id"), "question": a.get("question_text", ""),
                     "language": a.get("code_language") or "unknown",
                     "score": float(a.get("coding_score") or 0),
-                    "verdict": r.get("verdict") or r.get("status") or ("Accepted" if float(a.get("coding_score") or 0) >= 100 else "Unknown"),
+                    "verdict": r.get("verdict") or r.get("status") or ("Accepted" if m and m.group(1) == m.group(2) else "Unknown"),
                     "passed": int(m.group(1)) if m else None, "tests": int(m.group(2)) if m else None,
                     "stderr": (r.get("stderr") or "").strip(),
                     "stdout": (r.get("stdout") or "").strip(),
@@ -457,14 +457,19 @@ async def coding_monitor(db: AsyncIOMotorDatabase = Depends(get_mongo_db), admin
             if isinstance(t, datetime):
                 prev_time = t
     total = len(subs)
-    accepted = sum(1 for x in subs if x["score"] >= 100)
+
+    # coding_score is out of 10, so "accepted" comes from the run itself: the verdict, or every test passing
+    def _ok(x):
+        return x["verdict"] == "Accepted" or (x["tests"] is not None and x["tests"] > 0 and x["passed"] == x["tests"])
+
+    accepted = sum(1 for x in subs if _ok(x))
     verdicts = Counter(x["verdict"] for x in subs)
     langs = Counter(x["language"] for x in subs)
 
     # most common error lines
     errs = Counter()
     for x in subs:
-        if x["score"] >= 100:
+        if _ok(x):
             continue
         text = x["stderr"] or x["stdout"]
         line = next((l.strip() for l in text.splitlines() if re.search(r"error|not found|exception|wrong|expected|timed? ?out", l, re.I)), "")
@@ -476,7 +481,7 @@ async def coding_monitor(db: AsyncIOMotorDatabase = Depends(get_mongo_db), admin
         k = x["question_id"] or x["question"][:60]
         p = per_q.setdefault(k, {"question": x["question"], "attempts": 0, "accepted": 0, "score_sum": 0.0, "secs": []})
         p["attempts"] += 1
-        p["accepted"] += 1 if x["score"] >= 100 else 0
+        p["accepted"] += 1 if _ok(x) else 0
         p["score_sum"] += x["score"]
         if x["seconds"]:
             p["secs"].append(x["seconds"])

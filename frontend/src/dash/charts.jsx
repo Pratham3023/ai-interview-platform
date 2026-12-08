@@ -53,7 +53,7 @@ export function Bars({ data, height = 220, highlight, format = (v) => v, yTicks 
   const slot = innerW / n
   const bw = Math.max(3, Math.min(46, slot * 0.58))
   const hi = highlight ?? data.reduce((b, d, i) => ((d.value || 0) > (data[b]?.value || 0) ? i : b), 0)
-  const every = Math.ceil(n / maxLabels)
+  const every = Math.ceil(n / Math.max(2, Math.min(maxLabels, Math.floor(innerW / 54))))
   const step = Math.min(30, 300 / n)
 
   return (
@@ -82,7 +82,7 @@ export function Bars({ data, height = 220, highlight, format = (v) => v, yTicks 
             <g key={d.label + i}>
               <rect
                 className={'bar grow' + (i === hi ? ' hot' : '') + (hov === i ? ' hov' : '')}
-                style={{ animationDelay: `${i * step}ms`, fill: i === hi ? `url(#${hid})` : undefined }}
+                style={{ animationDelay: `calc(var(--d, 0ms) + ${120 + i * step}ms)`, fill: i === hi ? `url(#${hid})` : undefined }}
                 x={x} y={y} width={bw} height={h} rx={Math.min(8, bw / 3)}
               />
               {/* full-height hit area so short bars are easy to hover */}
@@ -228,13 +228,13 @@ export function Donut({ data, size = 180, thickness = 22, center, sub, onPick, p
             const len = (d.value / total) * C
             const seg = (
               <circle key={d.label}
-                className="fade"
+                className="sweep"
                 cx={size / 2} cy={size / 2} r={r} fill="none"
                 stroke={d.color || SERIES[i % SERIES.length]}
                 strokeWidth={active === i ? thickness + 4 : thickness}
                 strokeDasharray={`${Math.max(0, len - gap)} ${C}`}
                 strokeDashoffset={-acc}
-                style={{ transition: 'stroke-width 160ms cubic-bezier(.23,1,.32,1), opacity 160ms', opacity: active == null || active === i ? 1 : 0.35, cursor: onPick ? 'pointer' : 'default', animationDelay: `${i * 40}ms` }}
+                style={{ transition: 'stroke-width 160ms cubic-bezier(.23,1,.32,1), opacity 160ms', opacity: active == null || active === i ? 1 : 0.35, cursor: onPick ? 'pointer' : 'default', animationDelay: `calc(var(--d, 0ms) + ${160 + i * 90}ms)`, '--C': C }}
                 onMouseEnter={() => setHov(i)} onMouseLeave={() => setHov(null)}
                 onClick={onPick ? () => onPick(d, i) : undefined}
               />
@@ -385,7 +385,7 @@ export function Heatmap({ days }) {
   return (
     <div className="heat" role="img" aria-label={`${days.reduce((a, d) => a + d.count, 0)} interviews in the last ${days.length} days`}>
       {Array.from({ length: lead }).map((_, i) => <i key={'p' + i} style={{ visibility: 'hidden' }} />)}
-      {days.map(d => <i key={d.date} data-l={lvl(d.count)} title={`${d.date}: ${d.count} interview${d.count === 1 ? '' : 's'}`} />)}
+      {days.map((d, i) => <i key={d.date} data-l={lvl(d.count)} style={{ animationDelay: `calc(var(--d, 0ms) + ${Math.floor((i + lead) / 7) * 22 + 120}ms)` }} title={`${d.date}: ${d.count} interview${d.count === 1 ? '' : 's'}`} />)}
     </div>
   )
 }

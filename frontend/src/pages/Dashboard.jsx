@@ -2,13 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
-  LayoutGrid, Layers, Radar as RadarIcon, Target, History, Play, Flame, Trophy, Gauge, ClipboardCheck,
-  Mic, ArrowRight, RotateCcw, BookOpen, FileText, ChevronRight, CircleCheck, CircleX, Clock3,
+  LayoutGrid, Layers, Radar as RadarIcon, Target, History, Play,
+  Mic, ArrowRight, RotateCcw, BookOpen, ChevronRight, CircleCheck, CircleX, Clock3,
 } from 'lucide-react'
-import Shell, { Card, Kpi, Delta, Empty, Skeleton, Drawer, fmtDate, fmtAgo } from '../dash/Shell'
+import Shell, { Card, Delta, Empty, Skeleton, Drawer, Num, fmtDate, fmtAgo } from '../dash/Shell'
 import { Bars, Lines, Radar, Bezel, Spark, Heatmap, Meter, SERIES, OK } from '../dash/charts'
 import { dashboardAPI, resumeAPI, interviewAPI } from '../services/api'
 import { useAuth } from '../context/AuthContext'
+import { sampleInsights } from '../dash/sample'
 
 const NAV = [
   { id: 'overview', label: 'Overview', icon: LayoutGrid },
@@ -57,13 +58,18 @@ export default function Dashboard() {
   }
 
   const first = (data?.user?.name || user?.full_name || '').split(' ')[0]
-  const hasData = data && data.totals.interviews > 0
+  // Until a first interview is finished, show sample data (clearly labelled) so no panel is blank.
+  const real = data
+  const view = useMemo(() => (real && real.totals.completed === 0 ? { ...sampleInsights(real.user?.name), realHistory: real.history } : real), [real])
+  const isSample = !!view?.sample
+  const openOne = isSample ? (real.history || []).find(h => h.status !== 'completed') : null
+  const replayOrNote = (id) => (String(id).startsWith('sample-') ? toast('That’s a sample interview. Finish one of your own to replay it.') : setReplay(id))
 
   const searchHit = (q) => {
     const s = q.trim().toLowerCase()
     if (!s) return
-    if (data?.weak_topics?.some(w => w.topic.toLowerCase().includes(s))) return go('practice')
-    if (data?.history?.some(h => (h.role || '').toLowerCase().includes(s))) return go('history')
+    if (view?.weak_topics?.some(w => w.topic.toLowerCase().includes(s))) return go('practice')
+    if (view?.history?.some(h => (h.role || '').toLowerCase().includes(s))) return go('history')
     const n = NAV.find(n => n.label.toLowerCase().includes(s))
     if (n) return go(n.id)
     toast('Nothing matched “' + q + '”')
@@ -71,34 +77,40 @@ export default function Dashboard() {
 
   return (
     <Shell
-      nav={NAV.map(n => n.id === 'practice' && data?.weak_topics?.length ? { ...n, badge: data.weak_topics.length } : n)}
+      variant="user"
+      nav={NAV.map(n => n.id === 'practice' && view?.weak_topics?.length ? { ...n, badge: view.weak_topics.length } : n)}
       active={section} onNav={go} home="/"
       title={first ? `${greeting()}, ${first}` : 'Your dashboard'}
-      subtitle={hasData ? `${data.totals.completed} finished interview${data.totals.completed === 1 ? '' : 's'} so far. Here is where you stand.` : 'Your practice record, scores and what to work on next.'}
+      subtitle={real && !isSample ? `${data.totals.completed} finished interview${data.totals.completed === 1 ? '' : 's'} so far. Here is where you stand.` : 'Your practice record, scores and what to work on next.'}
       search={{ value: query, onChange: setQuery, onSubmit: searchHit, placeholder: 'Search topics, roles, sections…', label: 'Search your dashboard' }}
       tools={<button type="button" className="dbtn pri" style={{ height: 46, padding: '0 20px' }} onClick={() => startInterview()}><Play size={15} fill="currentColor" /> Start interview</button>}
       viewKey={section + (data ? '' : '-loading')}
     >
+      {isSample && (
+        <div className="dsh-sample">
+          <div>
+            <b>You’re looking at sample data.</b>
+            <p>{openOne ? `You have ${real.totals.in_progress} unfinished interview${real.totals.in_progress === 1 ? '' : 's'}. Finish one and these panels fill with your own scores.` : 'Finish your first mock interview and every panel here fills with your own scores.'}</p>
+          </div>
+          {openOne
+            ? <button className="dbtn pri" onClick={() => navigate(`/interview/${openOne.id}`)}><Play size={14} fill="currentColor" /> Resume interview</button>
+            : <button className="dbtn pri" onClick={() => startInterview()}><Play size={14} fill="currentColor" /> Start your first interview</button>}
+        </div>
+      )}
       {error ? (
         <Card><Empty title="Couldn’t load your dashboard" action={<button className="dbtn" onClick={load}><RotateCcw size={14} /> Try again</button>}>{error}</Empty></Card>
       ) : !data ? (
         <Skeleton />
-      ) : !hasData ? (
-        <Card>
-          <Empty icon={FileText} title="No interviews yet" action={<button className="dbtn pri" onClick={() => startInterview()}><Play size={14} fill="currentColor" /> Start your first interview</button>}>
-            Upload a resume and sit one mock interview. Your readiness, round scores and weak topics will show up here.
-          </Empty>
-        </Card>
       ) : section === 'overview' ? (
-        <Overview d={data} go={go} onReplay={setReplay} onPractice={startInterview} />
+        <Overview d={view} go={go} onReplay={replayOrNote} onPractice={startInterview} />
       ) : section === 'rounds' ? (
-        <Rounds d={data} onReplay={setReplay} />
+        <Rounds d={view} onReplay={replayOrNote} />
       ) : section === 'skills' ? (
-        <Skills d={data} />
+        <Skills d={view} />
       ) : section === 'practice' ? (
-        <Practice d={data} onPractice={startInterview} navigate={navigate} />
+        <Practice d={view} onPractice={startInterview} navigate={navigate} />
       ) : (
-        <HistoryView d={data} onReplay={setReplay} filter={query} />
+        <HistoryView d={view} onReplay={replayOrNote} filter={query} />
       )}
 
       <ReplayDrawer id={replay} onClose={() => setReplay(null)} navigate={navigate} />
@@ -114,12 +126,23 @@ function Overview({ d, go, onReplay, onPractice }) {
   const week = d.streak
   return (
     <div style={{ display: 'grid', gap: 16 }}>
-      <div className="dsh-grid">
-        <div className="c-3"><Kpi icon={Gauge} label="Readiness" value={Math.round(r.score)} unit="/100" delta={r.previous == null ? null : r.score - r.previous} note="last 3 vs before" /></div>
-        <div className="c-3"><Kpi icon={Trophy} label="Best score" value={Math.round(d.totals.best)} unit="/100" note={`pass mark ${Math.round(d.pass_mark)}`} /></div>
-        <div className="c-3"><Kpi icon={ClipboardCheck} label="Interviews" value={d.totals.interviews} delta={undefined} note={`${d.totals.completed} finished · ${d.totals.in_progress} open`} /></div>
-        <div className="c-3"><Kpi icon={Flame} label="Streak" value={week.current} unit={week.current === 1 ? ' day' : ' days'} note={`best ${week.best}`} /></div>
-      </div>
+      <section className="dsh-card hero">
+        <Bezel value={r.score} target={r.target} size={210} label={`ready · goal ${r.target}`} />
+        <div style={{ minWidth: 0 }}>
+          <h2>{r.score >= d.pass_mark ? 'You’re interview-ready. Keep it there.' : `${Math.ceil(r.target - r.score)} points to your next goal`}</h2>
+          <p>{r.score >= d.pass_mark
+            ? 'Your last three interviews average above the pass mark. Practise your weakest topic to stay ahead.'
+            : `Readiness weighs your last ${r.based_on || 3} interviews. ${d.weak_topics[0] ? `${d.weak_topics[0].topic} is your quickest win.` : 'Your weakest round is the quickest win.'}`}</p>
+          <div className="hero-stats">
+            {[
+              ['Best score', d.totals.best, '/100'], ['Average', d.totals.average, '/100'],
+              ['Interviews', d.totals.interviews, ''], ['Streak', week.current, week.current === 1 ? ' day' : ' days'],
+            ].map(([l, v, u]) => (
+              <div key={l} className="hero-stat"><span className="kpi-note">{l}</span><b><Num value={Math.round(v)} />{u && <small>{u}</small>}</b></div>
+            ))}
+          </div>
+        </div>
+      </section>
 
       <div className="dsh-grid">
         <Card className="c-8" title="Score over time" sub="Overall score per finished interview. Click a point to open it."
@@ -135,15 +158,9 @@ function Overview({ d, go, onReplay, onPractice }) {
             <span><i style={{ background: '#E4E6EE' }} />Overall</span><span><i style={{ background: '#6E6E78' }} />Coding</span>
           </div>
         </Card>
-        <Card className="c-4" title="Readiness" sub={`From your last ${r.based_on || 0} interview${r.based_on === 1 ? '' : 's'}`}>
-          <div style={{ display: 'grid', placeItems: 'center', gap: 12 }}>
-            <Bezel value={r.score} target={r.target} size={200} label={`next goal ${r.target}`} />
-            <p style={{ color: 'var(--d-muted)', fontSize: '0.84rem', textAlign: 'center', maxWidth: 260 }}>
-              {r.score >= d.pass_mark
-                ? 'You are above the pass mark. Keep the streak going to hold it.'
-                : `${Math.ceil(r.target - r.score)} points to your next goal. Your weakest topics are the fastest way there.`}
-            </p>
-          </div>
+        <Card className="c-4" title="Skill shape" sub="Latest against your average"
+          action={<button className="dsh-link" onClick={() => go('skills')}>Details <ChevronRight size={13} style={{ verticalAlign: -2 }} /></button>}>
+          {d.radar.length ? <Radar axes={d.radar} size={250} /> : <Empty>Finish an interview to see your skill shape.</Empty>}
         </Card>
       </div>
 
@@ -170,7 +187,7 @@ function Overview({ d, go, onReplay, onPractice }) {
             <span>12 weeks</span><span>{d.activity.reduce((a, x) => a + x.count, 0)} interviews</span>
           </div>
         </Card>
-        <Card className="c-3" title="Latest" sub={d.history[0] ? fmtAgo(d.history[0].completed_at || d.history[0].created_at) : ''}>
+        <Card className="c-3 stack" title="Latest" sub={d.history[0] ? fmtAgo(d.history[0].completed_at || d.history[0].created_at) : ''}>
           {d.history.slice(0, 4).map(h => (
             <button key={h.id} className="lrow" onClick={() => onReplay(h.id)}
               style={{ width: '100%', background: 'none', border: 0, borderBottom: '1px solid var(--d-line)', color: 'inherit', font: 'inherit', cursor: 'pointer', textAlign: 'left' }}>

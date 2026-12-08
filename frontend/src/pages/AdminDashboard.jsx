@@ -12,13 +12,13 @@ import { adminAPI } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 
 const NAV = [
-  { id: 'overview', label: 'Overview', icon: LayoutGrid },
-  { id: 'users', label: 'Users', icon: Users },
-  { id: 'questions', label: 'Question bank', icon: BookOpenText },
-  { id: 'coding', label: 'Coding monitor', icon: Code2 },
-  { id: 'ai', label: 'AI health', icon: Activity },
-  { id: 'leaderboard', label: 'Leaderboard', icon: Trophy },
-  { id: 'settings', label: 'Settings', icon: Settings2 },
+  { id: 'overview', label: 'Overview', icon: LayoutGrid, group: 'Monitor' },
+  { id: 'coding', label: 'Coding monitor', icon: Code2, group: 'Monitor' },
+  { id: 'ai', label: 'AI health', icon: Activity, group: 'Monitor' },
+  { id: 'users', label: 'Users', icon: Users, group: 'Manage' },
+  { id: 'questions', label: 'Question bank', icon: BookOpenText, group: 'Manage' },
+  { id: 'leaderboard', label: 'Leaderboard', icon: Trophy, group: 'Manage' },
+  { id: 'settings', label: 'Settings', icon: Settings2, group: 'Configure' },
 ]
 const TITLES = {
   overview: ['Platform overview', 'Who is practising, where they stop and how they score.'],
@@ -59,6 +59,7 @@ export default function AdminDashboard() {
 
   return (
     <Shell
+      variant="admin" status={<StatusStrip />}
       nav={NAV} active={section} onNav={go} home="/"
       title={section === 'overview' ? `Hello, ${(user?.full_name || 'admin').split(' ')[0]}` : title}
       subtitle={sub}
@@ -78,6 +79,31 @@ export default function AdminDashboard() {
       {section === 'leaderboard' && <LeaderboardView q={submitted} />}
       {section === 'settings' && <SettingsView />}
     </Shell>
+  )
+}
+
+/* ── Live status strip (admin only) ───────────────────────── */
+
+function StatusStrip() {
+  const [s, setS] = useState(null)
+  useEffect(() => {
+    let alive = true
+    const pull = () => Promise.all([adminAPI.aiHealth(), adminAPI.overview(7)])
+      .then(([ai, ov]) => alive && setS({ ai, ov })).catch(() => {})
+    pull()
+    const t = setInterval(() => { if (document.visibilityState === 'visible') pull() }, 30000)
+    return () => { alive = false; clearInterval(t) }
+  }, [])
+  const ai = s?.ai
+  const aiState = !ai ? ['', 'checking AI'] : !ai.configured ? ['down', 'AI key missing'] : !ai.enabled ? ['warn', 'AI turned off'] : ai.totals.calls && ai.success_rate < 80 ? ['down', 'AI degraded'] : ['', 'AI healthy']
+  return (
+    <div className="dsh-status" role="status">
+      <span className={'live ' + aiState[0]}><i />{aiState[1]}{ai?.p50_ms ? ` · ${(ai.p50_ms / 1000).toFixed(1)}s p50` : ''}</span>
+      <span><b>{s ? s.ov.kpis.interviews_today : '–'}</b> interviews today</span>
+      <span><b>{s ? s.ov.kpis.active_users_7d : '–'}</b> active this week</span>
+      <span><b>{s ? s.ov.kpis.suspended : '–'}</b> suspended</span>
+      <span style={{ marginLeft: 'auto' }}>{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+    </div>
   )
 }
 

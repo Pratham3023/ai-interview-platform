@@ -144,7 +144,8 @@ The candidate's deep-dive so far:
 {transcript}
 
 Write the NEXT deep-dive question. Rules:
-- Build on their answers: if the last answer ({last.get('score', 0)}/10) was weak or missed concepts, probe those gaps; if it was strong, go deeper or move to a related concept.
+- Build on their answers: if the last answer ({last.get('score', 0)}/10) was weak or missed concepts, ask one follow-up on that gap; if it was strong, move on.
+- Cover breadth: topics already used are {', '.join(dict.fromkeys(h.get('topic') or '' for h in history)) or 'none'}. Unless you are following up a weak answer, pick an allowed topic that has not been used yet.
 - It must be a conceptual, open-ended question answerable in a few sentences of speech (no code to write, no multiple choice).
 - Do not repeat or rephrase any question already asked:
 {asked}

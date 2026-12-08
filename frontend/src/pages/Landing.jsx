@@ -5,16 +5,15 @@ import Lenis from 'lenis'
 import { useReducedMotion } from '../context/MotionPref'
 import {
   LayoutDashboard, FileText, Map, Settings, Brain, Briefcase, MessagesSquare, Code2,
-  FileBarChart, Timer, Mic, AudioLines, Route, ScanText, ArrowRight, Server, Database,
-  Monitor, Layers, BarChart3, Bot, Cloud, Workflow, Network, Cpu, Terminal,
+  FileBarChart, Timer, Mic, AudioLines, ScanText, ArrowRight, ArrowUpRight, Server, Database,
+  Monitor, Layers, BarChart3, Bot, Cloud, Workflow, Network, Cpu, Terminal, ChevronsRight,
+  CheckCircle2, Lock, GitBranch, Boxes, Users, ListChecks,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { Wordmark, Turn, Eclipse } from '../components/Marks'
+import { Wordmark, Turn } from '../components/Marks'
 import { Reveal, Stagger, StaggerItem } from '../components/Reveal'
-import { Tilt, CountUp, GrowBar, useSpotlight, usePointerParallax, MotionToggle, Magnetic, MaskHeading, Kicker } from '../components/Motion'
-import Ridgelines from '../components/Ridgelines'
-import Circuit from '../components/Circuit'
-import Backdrop from '../components/Backdrop'
+import { Tilt, CountUp, GrowBar, useSpotlight, MotionToggle, Magnetic, MaskHeading } from '../components/Motion'
+import Starfield from '../components/Starfield'
 
 const ROUNDS = [
   { icon: FileText, title: 'Upload your resume', meta: 'PDF · about a minute',
@@ -32,11 +31,11 @@ const ROUNDS = [
 ]
 
 const FEATURES = [
-  { icon: ScanText, title: 'Questions from your resume', body: 'Skills you list become the topics you’re asked about.', wide: true, demo: 'skills' },
-  { icon: Timer, title: 'Timed like the real thing', body: 'Each section has its own clock. Run out and it moves on.', demo: 'timer' },
-  { icon: AudioLines, title: 'Speak your answers', body: 'Dictate follow-ups and get a read on how confident you sounded.', demo: 'wave' },
-  { icon: Terminal, title: 'A real code editor', body: 'Syntax highlighting, sample runs and hidden test cases.', demo: 'code' },
-  { icon: Route, title: 'A study plan, basics first', body: 'Weak topics ordered so each one builds on the last.', demo: 'plan' },
+  { title: 'Questions from your resume', body: 'Skills you list become the topics you’re asked about, so nothing comes out of nowhere.', visual: 'stack', span: 'is-half' },
+  { title: 'Timed like the real thing', body: 'Each section has its own clock. Run out and it moves on, the way a real panel would.', visual: 'timer', span: 'is-half' },
+  { title: 'Speak your answers', body: 'Dictate follow-ups and get a read on how confident you sounded.', visual: 'wave', span: 'is-third' },
+  { title: 'A real code editor', body: 'Syntax highlighting, sample runs and hidden test cases.', visual: 'code', span: 'is-third' },
+  { title: 'A study plan, basics first', body: 'Weak topics ordered so each one builds on the last.', visual: 'plan', span: 'is-third' },
 ]
 
 const PREVIEW_TOPICS = [
@@ -47,26 +46,27 @@ const PREVIEW_TOPICS = [
 ]
 
 const ROLES = [
-  { name: 'Software Engineer', icon: Cpu }, { name: 'Backend Developer', icon: Server },
-  { name: 'Frontend Developer', icon: Monitor }, { name: 'Full Stack Developer', icon: Layers },
-  { name: 'Data Engineer', icon: Database }, { name: 'Data Scientist', icon: BarChart3 },
-  { name: 'ML Engineer', icon: Bot }, { name: 'DevOps Engineer', icon: Workflow },
-  { name: 'System Design Engineer', icon: Network }, { name: 'Cloud Engineer', icon: Cloud },
+  { name: 'Software Engineer', icon: Cpu, note: 'Data structures, OOP, systems basics' },
+  { name: 'Backend Developer', icon: Server, note: 'APIs, databases, caching, concurrency' },
+  { name: 'Frontend Developer', icon: Monitor, note: 'JavaScript, rendering, accessibility' },
+  { name: 'Full Stack Developer', icon: Layers, note: 'Both ends, and the wire in between' },
+  { name: 'Data Engineer', icon: Database, note: 'Pipelines, SQL, warehousing' },
+  { name: 'Data Scientist', icon: BarChart3, note: 'Statistics, modelling, experiments' },
+  { name: 'ML Engineer', icon: Bot, note: 'Training, serving, evaluation' },
+  { name: 'DevOps Engineer', icon: Workflow, note: 'CI/CD, containers, observability' },
+  { name: 'Cloud Engineer', icon: Cloud, note: 'Networking, IAM, managed services' },
 ]
 
 const STATS = [
-  { value: 37, label: 'questions in one sitting' },
-  { value: 4, label: 'timed rounds' },
-  { value: 10, label: 'roles to pick from', suffix: '+' },
-  { value: 2, label: 'coding problems, auto-graded' },
+  { value: 37, label: 'Questions in one sitting', icon: ListChecks },
+  { value: 4, label: 'Timed rounds', icon: Timer },
+  { value: 10, label: 'Roles to pick from', suffix: '+', icon: Users },
+  { value: 2, label: 'Coding problems', icon: Code2 },
 ]
 
-const TICKER = [
-  { icon: ScanText, text: 'Resume-aware questions' }, { icon: Timer, text: 'Section timers' },
-  { icon: Code2, text: 'Real code editor' }, { icon: Mic, text: 'Spoken answers' },
-  { icon: AudioLines, text: 'Voice confidence' }, { icon: MessagesSquare, text: 'Deep-dive follow-ups' },
-  { icon: FileBarChart, text: 'Scored report' }, { icon: Route, text: 'Study plan' },
-]
+// Topics that orbit the dial under the hero
+const ORBIT_SET = [Cpu, Database, Network, Code2, Cloud, Server, Brain, Terminal, Lock, GitBranch, Boxes, Workflow, BarChart3, Bot]
+const ORBIT = [...ORBIT_SET, ...ORBIT_SET]
 
 const useMedia = (q) => {
   const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches)
@@ -77,6 +77,137 @@ const useMedia = (q) => {
     return () => mq.removeEventListener('change', on)
   }, [q])
   return m
+}
+
+/* ── Hero widgets: a little dashboard that assembles itself ─────── */
+
+// where each card starts before it flies into place
+const SCATTER = [
+  { x: -260, y: 120, z: -400, rx: 40, ry: -30, rz: -12 },
+  { x: -120, y: 220, z: -260, rx: 55, ry: -10, rz: 8 },
+  { x: 0, y: 260, z: 200, rx: 60, ry: 0, rz: 0 },
+  { x: 140, y: 200, z: -300, rx: 50, ry: 20, rz: -6 },
+  { x: 280, y: 140, z: -420, rx: 35, ry: 35, rz: 14 },
+  { x: -200, y: 300, z: -200, rx: 65, ry: -20, rz: 10 },
+  { x: 220, y: 320, z: -240, rx: 60, ry: 25, rz: -10 },
+]
+// how far each card floats out of the board as you scroll away
+const DEPTH = [20, 45, 80, 35, 15, 55, 30]
+
+function Spark() {
+  return (
+    <svg className="w-spark" viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="sparkFill" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.35" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d="M0 32 L14 28 L26 30 L38 22 L52 24 L64 15 L78 18 L92 9 L106 11 L120 4 L120 40 L0 40 Z" fill="url(#sparkFill)" />
+      <path d="M0 32 L14 28 L26 30 L38 22 L52 24 L64 15 L78 18 L92 9 L106 11 L120 4" fill="none" stroke="#fff" strokeWidth="1.4" vectorEffect="non-scaling-stroke" />
+    </svg>
+  )
+}
+
+function WidgetCard({ i, className = '', children, scrollY, reduce }) {
+  const s = SCATTER[i]
+  const z = useTransform(scrollY, [0, 700], [0, DEPTH[i]])
+  return (
+    <motion.div
+      className={'w-card ' + className}
+      style={reduce ? undefined : { z }}
+      initial={reduce ? false : { opacity: 0, x: s.x, y: s.y, z: s.z, rotateX: s.rx, rotateY: s.ry, rotateZ: s.rz }}
+      animate={reduce ? undefined : { opacity: 1, x: 0, y: 0, z: 0, rotateX: 0, rotateY: 0, rotateZ: 0 }}
+      transition={{ delay: 0.75 + i * 0.07, type: 'spring', stiffness: 70, damping: 16, mass: 0.9 }}
+    >
+      {children}
+    </motion.div>
+  )
+}
+
+function HeroWidgets({ scrollY, reduce }) {
+  const tilt = useTransform(scrollY, [0, 700], [6, 16])
+  const lift = useTransform(scrollY, [0, 700], [0, -40])
+  return (
+    <motion.div className="w-board" style={reduce ? undefined : { rotateX: tilt, y: lift }} aria-hidden="true">
+      <WidgetCard i={0} className="w-a" scrollY={scrollY} reduce={reduce}>
+        <span className="w-label">Overall score</span>
+        <span className="w-big"><CountUp value={68} /><small> / 100</small></span>
+        <span className="w-delta">+12 since last attempt</span>
+        <Spark />
+      </WidgetCard>
+
+      <WidgetCard i={1} className="w-b" scrollY={scrollY} reduce={reduce}>
+        <span className="w-icon"><Brain size={18} strokeWidth={1.6} /></span>
+        <span className="w-label">Aptitude round</span>
+        <div className="w-timer">
+          <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" className="w-timer-track" /><circle cx="32" cy="32" r="27" className="w-timer-arc" /></svg>
+          <span>14:59</span>
+        </div>
+      </WidgetCard>
+
+      <WidgetCard i={2} className="w-c is-feature" scrollY={scrollY} reduce={reduce}>
+        <div className="w-row">
+          <span className="w-label">Follow-up 3 of 5</span>
+          <span className="w-live"><i /> Listening</span>
+        </div>
+        <p className="w-q">Two transactions update the same row and one update is lost. What happened?</p>
+        <div className="w-orb"><span className="w-orb-core"><Mic size={26} strokeWidth={1.6} /></span></div>
+        <div className="w-wave">{Array.from({ length: 22 }).map((_, k) => <i key={k} style={{ '--i': k }} />)}</div>
+      </WidgetCard>
+
+      <WidgetCard i={3} className="w-d" scrollY={scrollY} reduce={reduce}>
+        <span className="w-label">Topics</span>
+        {PREVIEW_TOPICS.map(t => (
+          <div key={t.topic} className={'w-bar' + (t.weak ? ' is-weak' : '')}>
+            <span>{t.topic}</span><GrowBar value={t.score} weak={t.weak} height={4} />
+          </div>
+        ))}
+      </WidgetCard>
+
+      <WidgetCard i={4} className="w-e" scrollY={scrollY} reduce={reduce}>
+        <span className="w-icon"><Code2 size={18} strokeWidth={1.6} /></span>
+        <span className="w-label">Coding round</span>
+        <span className="w-ok"><CheckCircle2 size={16} /> 8 of 8 tests passed</span>
+        <pre className="w-code"><span className="k">return</span> [seen[t - n], i]</pre>
+      </WidgetCard>
+
+      <WidgetCard i={5} className="w-f" scrollY={scrollY} reduce={reduce}>
+        <span className="w-label">Verdict</span>
+        <p className="w-verdict">You’re close. Networking and OS are holding you back.</p>
+      </WidgetCard>
+
+      <WidgetCard i={6} className="w-g" scrollY={scrollY} reduce={reduce}>
+        <span className="w-label">Study plan</span>
+        <ol className="w-plan">
+          <li><b>1</b>OSI and TCP/IP layers</li>
+          <li><b>2</b>Virtual memory</li>
+        </ol>
+      </WidgetCard>
+    </motion.div>
+  )
+}
+
+/* ── Dial: topics orbiting a start button ───────────────────────── */
+function Dial({ href }) {
+  const n = ORBIT.length
+  return (
+    <div className="dial">
+      <div className="dial-ring" aria-hidden="true">
+        <div className="dial-spin">
+          {ORBIT.map((Icon, k) => (
+            <span key={k} className="dial-item" style={{ '--a': `${(360 / n) * k}deg` }}>
+              <span className="dial-item-inner"><Icon size={20} strokeWidth={1.6} /></span>
+            </span>
+          ))}
+        </div>
+      </div>
+      <Link to={href} className="dial-core" aria-label="Start practising">
+        <span className="dial-core-glow" aria-hidden="true" />
+        <ArrowRight size={26} strokeWidth={1.8} />
+      </Link>
+    </div>
+  )
 }
 
 /* ── Report preview ─────────────────────────────────────────────── */
@@ -133,97 +264,73 @@ function AppPreview() {
   )
 }
 
-/* ── Rounds: a 3D card deck that deals itself as you scroll ─────── */
-function DeckCard({ round, i, pos, n }) {
-  const Icon = round.icon
-  // d > 0: still waiting in the pile; d < 0: already dealt
-  const transform = useTransform(pos, v => {
-    const d = i - v
-    if (d >= 0) {
-      // the pile fans back and up, each card turned a hair off square like a real stack
-      const k = Math.min(d, 3.2)
-      const ease = 1 - Math.pow(1 - Math.min(d, 1), 3)
-      const z = -k * 90
-      const y = -k * 26
-      const rz = (i % 2 ? 1 : -1) * Math.min(d, 2) * 1.6
-      const rx = ease * 6 + k * 2
-      return `translate3d(0, ${y}px, ${z}px) rotateX(${rx}deg) rotateZ(${rz}deg)`
-    }
-    // dealt: picked up toward you and carried off the top, turning slightly as it goes
-    const k = Math.min(-d, 1.3)
-    const lift = 1 - Math.pow(1 - Math.min(-d, 1), 2.2)
-    return `translate3d(${-k * 28}px, ${-lift * 330}px, ${lift * 90}px) rotateX(${-lift * 22}deg) rotateZ(${-k * 6}deg)`
-  })
-  const opacity = useTransform(pos, v => {
-    const d = i - v
-    if (d >= 0) return d > 3.2 ? 0 : 1
-    // stays solid while it's carried up, then fades once it has cleared the next card
-    return Math.max(0, Math.min(1, (1 + d) / 0.45))
-  })
-  // cards further back sink into shadow instead of turning see-through
-  const shade = useTransform(pos, v => {
-    const d = i - v
-    return d > 0 ? Math.min(0.78, d * 0.3) : 0
-  })
-  const glow = useTransform(pos, v => Math.max(0, 1 - Math.abs(i - v) * 1.8))
-  // big numeral drifts against the card for a little inner depth
-  const numY = useTransform(pos, v => (i - v) * 40)
-
+/* ── Rounds: a row of steps that slides past as you scroll ──────── */
+function StepCard({ r, i, active }) {
+  const Icon = r.icon
+  const state = i === active ? ' is-active' : i < active ? ' is-past' : ''
   return (
-    <motion.article className="deck-card" style={{ transform, opacity, zIndex: n - i }} aria-hidden="true">
-      <motion.span className="deck-card-shade" style={{ opacity: shade }} />
-      <motion.span className="deck-card-glow" style={{ opacity: glow }} />
-      <span className="deck-card-clip"><motion.span className="deck-card-num" style={{ y: numY }}>{String(i + 1).padStart(2, '0')}</motion.span></span>
-      <div className="deck-card-top">
-        <span className="icon-chip icon-chip-lg"><Icon size={22} strokeWidth={1.6} /></span>
-        <span className="deck-card-step">{String(i + 1).padStart(2, '0')} / {String(n).padStart(2, '0')}</span>
+    <article className={'flow-card' + state}>
+      <span className="flow-glow" aria-hidden="true" />
+      <div className="flow-top">
+        <span className="flow-icon"><Icon size={20} strokeWidth={1.6} /></span>
+        <span className="flow-num">{String(i + 1).padStart(2, '0')}</span>
       </div>
-      <h3>{round.title}</h3>
-      <p>{round.body}</p>
-      <span className="deck-card-meta">{round.meta}</span>
-    </motion.article>
+      <h3>{r.title}</h3>
+      <p>{r.body}</p>
+      <span className="flow-meta">{r.meta}</span>
+    </article>
   )
 }
 
-function RoundsDeck() {
+function RoundsFlow() {
   const ref = useRef(null)
+  const trackRef = useRef(null)
   const n = ROUNDS.length
+  const [dist, setDist] = useState(0)
+  useEffect(() => {
+    const measure = () => {
+      const t = trackRef.current
+      if (t) setDist(Math.max(0, t.scrollWidth - t.parentElement.clientWidth))
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [])
+
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] })
-  // hold on the first and last card for a moment
-  const raw = useTransform(scrollYProgress, [0.04, 0.94], [0, n - 1], { clamp: true })
-  // a soft spring between scroll and cards, so a flick of the wheel glides instead of jumping
-  const pos = useSpring(raw, { stiffness: 90, damping: 22, mass: 0.5, restDelta: 0.0005 })
-  const fill = useTransform(pos, [0, n - 1], ['0%', '100%'])
+  const smooth = useSpring(scrollYProgress, { stiffness: 110, damping: 26, mass: 0.4, restDelta: 0.0005 })
+  const x = useTransform(smooth, [0.06, 0.94], [0, -dist], { clamp: true })
+  const fill = useTransform(smooth, [0.06, 0.94], ['0%', '100%'], { clamp: true })
   const [active, setActive] = useState(0)
-  useMotionValueEvent(pos, 'change', v => setActive(Math.min(n - 1, Math.max(0, Math.floor(v + 0.45)))))
+  useMotionValueEvent(smooth, 'change', v => {
+    const p = Math.min(1, Math.max(0, (v - 0.06) / 0.88))
+    setActive(Math.min(n - 1, Math.floor(p * n * 0.999)))
+  })
 
   return (
-    <div className="deck-scroll" ref={ref} style={{ height: `${n * 75 + 40}vh` }}>
-      <div className="deck-sticky">
-        <div className="container deck-layout">
-          <div className="deck-copy">
-            <Kicker n="01">How it works</Kicker>
-            <MaskHeading text="One sitting, six steps, start to finish" />
-            <p className="section-lede">About 37 questions. Leave whenever you need to; your answers are saved.</p>
-            <ol className="deck-steps">
-              <motion.span className="deck-steps-fill" style={{ height: fill }} aria-hidden="true" />
-              {ROUNDS.map((r, i) => {
-                const Icon = r.icon
-                return (
-                  <li key={r.title} className={i === active ? 'is-active' : i < active ? 'is-past' : ''}>
-                    <span className="deck-step-dot"><Icon size={14} strokeWidth={1.8} /></span>
-                    <span className="deck-step-title">{r.title}</span>
-                    <span className="deck-step-meta">{r.meta}</span>
-                  </li>
-                )
-              })}
-            </ol>
-          </div>
-          <div className="deck-stage">
-            <div className="deck-floor" aria-hidden="true" />
-            {/* back to front, so paint order matches depth */}
-            {ROUNDS.map((r, i) => ({ r, i })).reverse().map(({ r, i }) => <DeckCard key={r.title} round={r} i={i} pos={pos} n={n} />)}
-          </div>
+    <div className="flow-scroll" ref={ref} style={{ height: `${n * 55 + 60}vh` }}>
+      <div className="flow-sticky">
+        <div className="container flow-head">
+          <MaskHeading className="lp-h2" text="Six steps, one sitting." />
+          <p className="lp-lede">About 37 questions, start to finish. Leave whenever you need to; your answers are saved.</p>
+        </div>
+        <div className="flow-viewport">
+          <motion.div className="flow-track" ref={trackRef} style={{ x }}>
+            {ROUNDS.map((r, i) => (
+              <React.Fragment key={r.title}>
+                <StepCard r={r} i={i} active={active} />
+                {i < n - 1 && (
+                  <span className={'flow-arrow' + (i < active ? ' is-on' : '')} aria-hidden="true">
+                    <ChevronsRight size={16} strokeWidth={2} />
+                  </span>
+                )}
+              </React.Fragment>
+            ))}
+          </motion.div>
+        </div>
+        <div className="container flow-progress" aria-hidden="true">
+          <span className="flow-progress-track"><motion.span className="flow-progress-fill" style={{ width: fill }} /></span>
+          <span className="flow-progress-label">{String(active + 1).padStart(2, '0')} / {String(n).padStart(2, '0')}</span>
         </div>
       </div>
     </div>
@@ -233,53 +340,50 @@ function RoundsDeck() {
 function RoundsGrid() {
   return (
     <div className="container section">
-      <Reveal className="section-head">
-        <Kicker n="01">How it works</Kicker>
-        <MaskHeading text="One sitting, six steps, start to finish" />
-        <p className="section-lede">About 37 questions. Leave whenever you need to; your answers are saved.</p>
-      </Reveal>
-      <Stagger as="ol" className="steps steps-6" gap={0.08}>
-        {ROUNDS.map((r, i) => {
-          const Icon = r.icon
-          return (
-            <StaggerItem as="li" key={r.title} className="step glass">
-              <div className="deck-card-top">
-                <span className="icon-chip"><Icon size={18} strokeWidth={1.7} /></span>
-                <span className="deck-card-step">{String(i + 1).padStart(2, '0')}</span>
-              </div>
-              <h3>{r.title}</h3>
-              <p>{r.body}</p>
-              <span className="deck-card-meta">{r.meta}</span>
-            </StaggerItem>
-          )
-        })}
+      <div className="lp-head">
+        <MaskHeading className="lp-h2" text="Six steps, one sitting." />
+        <p className="lp-lede">About 37 questions, start to finish. Leave whenever you need to; your answers are saved.</p>
+      </div>
+      <Stagger as="ol" className="flow-grid" gap={0.08}>
+        {ROUNDS.map((r, i) => (
+          <StaggerItem as="li" key={r.title} style={{ display: 'flex' }}>
+            <StepCard r={r} i={i} active={-1} />
+          </StaggerItem>
+        ))}
       </Stagger>
     </div>
   )
 }
 
-/* ── Little live demos inside the feature cards ─────────────────── */
-function FeatureDemo({ kind }) {
-  if (kind === 'skills') return (
-    <div className="demo-skills" aria-hidden="true">
-      {['Python', 'PostgreSQL', 'Docker', 'REST APIs', 'Redis', 'Linux', 'Git', 'AWS'].map((s, i) => (
-        <span key={s} className="tag demo-skill" style={{ '--i': i }}>{s}</span>
-      ))}
+/* ── Feature visuals ────────────────────────────────────────────── */
+function FeatureVisual({ kind }) {
+  if (kind === 'stack') return (
+    <div className="v-stack" aria-hidden="true">
+      <div className="v-iso">
+        {[...Array(9)].map((_, k) => <span key={k} className={'v-tile' + (k === 4 ? ' is-lit' : '')} style={{ '--i': k }}>{k === 4 && <ScanText size={22} strokeWidth={1.6} />}</span>)}
+      </div>
+      <div className="v-stack-tags">
+        {['Python', 'PostgreSQL', 'Docker', 'Redis', 'Linux'].map((s, k) => <span key={s} className="tag v-tag" style={{ '--i': k }}>{s}</span>)}
+      </div>
     </div>
   )
   if (kind === 'timer') return (
-    <div className="demo-timer" aria-hidden="true">
-      <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" className="demo-timer-track" /><circle cx="60" cy="60" r="50" className="demo-timer-arc" /></svg>
-      <span>14:59</span>
+    <div className="v-timer" aria-hidden="true">
+      <div className="v-dial">
+        {[...Array(60)].map((_, k) => <i key={k} style={{ '--k': k }} />)}
+        <span className="v-needle" />
+        <span className="v-dial-read">14:59<small>Role round</small></span>
+      </div>
     </div>
   )
   if (kind === 'wave') return (
-    <div className="demo-wave" aria-hidden="true">
-      {Array.from({ length: 28 }).map((_, i) => <i key={i} style={{ '--i': i }} />)}
+    <div className="v-wave" aria-hidden="true">
+      <div className="v-wave-bars">{Array.from({ length: 34 }).map((_, k) => <i key={k} style={{ '--i': k }} />)}</div>
+      <span className="v-wave-chip"><AudioLines size={14} /> Sounded confident</span>
     </div>
   )
   if (kind === 'code') return (
-    <pre className="demo-code" aria-hidden="true">
+    <pre className="v-code" aria-hidden="true">
       <span className="k">def</span> <span className="f">two_sum</span>(nums, target):{'\n'}
       {'    '}seen = {'{}'}{'\n'}
       {'    '}<span className="k">for</span> i, n <span className="k">in</span> enumerate(nums):{'\n'}
@@ -289,9 +393,9 @@ function FeatureDemo({ kind }) {
     </pre>
   )
   if (kind === 'plan') return (
-    <ol className="demo-plan" aria-hidden="true">
-      {['OSI and TCP/IP layers', 'TCP congestion control', 'Processes and threads', 'Virtual memory and paging'].map((t, i) => (
-        <li key={t} style={{ '--i': i }}><span className="demo-plan-n">{i + 1}</span>{t}</li>
+    <ol className="v-plan" aria-hidden="true">
+      {['OSI and TCP/IP layers', 'TCP congestion control', 'Processes and threads', 'Virtual memory'].map((t, k) => (
+        <li key={t} style={{ '--i': k }}><span>{k + 1}</span>{t}</li>
       ))}
     </ol>
   )
@@ -306,208 +410,159 @@ export default function Landing() {
   const wide = useMedia('(min-width: 980px)')
   const spot = useSpotlight()
 
-  // Whole-page progress bar
   const { scrollYProgress: pageProgress, scrollY } = useScroll()
-  const scrollRef = useRef(0)
-  useMotionValueEvent(scrollY, 'change', v => { scrollRef.current = v })
 
-  // Weighted, inertial scrolling on this page only. Native scrolling comes back
-  // on every other page (the interview and code editor never see this).
+  // Weighted, inertial scrolling on this page only; the app pages keep native scrolling
   useEffect(() => {
     if (reduce) return
-    const lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.95, anchors: { offset: -72 } })
+    const lenis = new Lenis({ lerp: 0.1, anchors: { offset: -80 } })
     let id = requestAnimationFrame(function raf(t) { lenis.raf(t); id = requestAnimationFrame(raf) })
     return () => { cancelAnimationFrame(id); lenis.destroy() }
   }, [reduce])
 
-  // A soft light that trails the cursor across the page
-  const lightRef = useRef(null)
-  useEffect(() => {
-    if (reduce || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return
-    let x = innerWidth / 2, y = innerHeight / 3, tx = x, ty = y, id
-    const onMove = e => { tx = e.clientX; ty = e.clientY }
-    const tick = () => {
-      x += (tx - x) * 0.09; y += (ty - y) * 0.09
-      if (lightRef.current) lightRef.current.style.transform = `translate3d(${x}px, ${y}px, 0)`
-      id = requestAnimationFrame(tick)
-    }
-    window.addEventListener('pointermove', onMove, { passive: true })
-    id = requestAnimationFrame(tick)
-    return () => { cancelAnimationFrame(id); window.removeEventListener('pointermove', onMove) }
-  }, [reduce])
+  // Hero: the arch of light sinks and the headline lifts away as you scroll
+  const archY = useTransform(scrollY, [0, 700], [0, 120])
+  const archScale = useTransform(scrollY, [0, 700], [1, 1.15])
+  const copyY = useTransform(scrollY, [0, 600], [0, -60])
+  const copyO = useTransform(scrollY, [0, 500], [1, 0.2])
 
-  // Hero drifts up and fades as you scroll away; the circuit lags behind for depth
-  const heroY        = useTransform(scrollY, [0, 600], [0, -110])
-  const heroOpacity  = useTransform(scrollY, [0, 480], [1, 0])
-  const circuitY     = useTransform(scrollY, [0, 600], [0, -40])
-  const circuitScale = useTransform(scrollY, [0, 600], [1, 1.08])
-  const flareY       = useTransform(scrollY, [0, 600], [0, 140])
-  const ridgeY       = useTransform(scrollY, [0, 700], [0, 120])
-  const ridgeO       = useTransform(scrollY, [0, 700], [1, 0.35])
-
-  // The circuit leans toward the pointer, like a board on a desk
-  const par = usePointerParallax(1)
-  const circuitRotX = useTransform(par.y, v => 14 - v * 6)
-  const circuitRotY = useTransform(par.x, v => v * 8)
-  const copyX = useTransform(par.x, v => v * -8)
-
-  // Report preview tilts up and lights as it enters
+  // Report preview tilts up as it enters
   const stageRef = useRef(null)
-  const { scrollYProgress } = useScroll({ target: stageRef, offset: ['start end', 'start 0.25'] })
-  const rotateX = useTransform(scrollYProgress, [0, 1], [24, 0])
-  const scale   = useTransform(scrollYProgress, [0, 1], [0.9, 1])
-  const y       = useTransform(scrollYProgress, [0, 1], [60, 0])
-  const light   = useTransform(scrollYProgress, [0, 1], [0.25, 1])
-  const frameStyle = reduce ? undefined : { rotateX, scale, y }
+  const { scrollYProgress } = useScroll({ target: stageRef, offset: ['start end', 'start 0.2'] })
+  const rotateX = useTransform(scrollYProgress, [0, 1], [28, 0])
+  const scale = useTransform(scrollYProgress, [0, 1], [0.88, 1])
+  const frameStyle = reduce ? undefined : { rotateX, scale }
 
-  // Closing planet rises into view
+  // Closing: aurora drifts with scroll
   const closingRef = useRef(null)
-  const { scrollYProgress: closingProgress } = useScroll({ target: closingRef, offset: ['start end', 'end end'] })
-  const planetY = useTransform(closingProgress, [0, 1], [180, 0])
+  const { scrollYProgress: cp } = useScroll({ target: closingRef, offset: ['start end', 'end start'] })
+  const auroraX = useTransform(cp, [0, 1], ['-12%', '12%'])
+  const auroraR = useTransform(cp, [0, 1], [-14, 10])
 
-  const heroIntro = reduce ? {} : {
-    initial: 'hidden', animate: 'show',
-    variants: { hidden: {}, show: { transition: { staggerChildren: 0.1, delayChildren: 0.1 } } },
+  // Footer: the giant wordmark rises out of the floor
+  const footRef = useRef(null)
+  const { scrollYProgress: fp } = useScroll({ target: footRef, offset: ['start end', 'end end'] })
+  const markY = useTransform(fp, [0, 1], ['45%', '8%'])
+
+  const intro = (d = 0) => reduce ? {} : {
+    initial: { opacity: 0, y: 24, filter: 'blur(10px)' },
+    animate: { opacity: 1, y: 0, filter: 'blur(0px)' },
+    transition: { duration: 0.9, delay: d, ease: [0.16, 1, 0.3, 1] },
   }
-  const introItem = {
-    hidden: { opacity: 0, y: 22, filter: 'blur(8px)' },
-    show: { opacity: 1, y: 0, filter: 'blur(0px)', transition: { duration: 0.8, ease: [0.16, 1, 0.3, 1] } },
-  }
-  const headline = 'Interview practice that pushes back.'.split(' ')
 
   return (
-    <div>
-      <Backdrop />
-      {!reduce && <div className="cursor-light" ref={lightRef} aria-hidden="true" />}
-      <div className="page-layer">
+    <div className="lp">
+      <Starfield reduced={reduce} />
       {!reduce && <motion.div className="scroll-progress" style={{ scaleX: pageProgress }} aria-hidden="true" />}
 
       {!user && (
-        <header className="site-nav glass-bar">
-          <div className="container site-nav-inner">
+        <header className="lp-nav">
+          <div className="lp-nav-inner">
             <Wordmark />
-            <nav className="site-links" aria-label="Sections">
+            <nav className="lp-links" aria-label="Sections">
               <a href="#how">How it works</a>
               <a href="#features">Features</a>
               <a href="#report">The report</a>
               <a href="#roles">Roles</a>
             </nav>
-            <div className="site-actions">
+            <div className="lp-actions">
               <MotionToggle />
-              <Link to="/login" className="btn btn-ghost">Sign in</Link>
-              <Link to="/register" className="btn btn-primary">Start free</Link>
+              <Link to="/login" className="lp-signin">Sign in</Link>
+              <Link to="/register" className="btn btn-primary lp-nav-cta">Start free <ArrowUpRight size={16} /></Link>
             </div>
           </div>
         </header>
       )}
 
-      <section className={'hero2' + (user ? ' under-appnav' : '')}>
-        <motion.div className="hero2-flare" aria-hidden="true" style={reduce ? undefined : { y: flareY }} />
-        <motion.div className="hero2-ridges" aria-hidden="true" style={reduce ? undefined : { y: ridgeY, opacity: ridgeO }}>
-          <Ridgelines reduced={reduce} scrollRef={scrollRef} />
-        </motion.div>
+      {/* ── Hero ── */}
+      <section className={'lp-hero' + (user ? ' under-appnav' : '')}>
+        <div className="lp-frame lp-hero-frame">
+          <motion.div className="lp-arch" aria-hidden="true" style={reduce ? undefined : { y: archY, scale: archScale }}>
+            <span className="lp-arch-ring" />
+            <span className="lp-arch-glow" />
+          </motion.div>
+          <span className="lp-frame-stars" aria-hidden="true" />
 
-        <motion.div className="container hero2-content" style={reduce ? undefined : { y: heroY, opacity: heroOpacity, x: copyX }}>
-          <motion.div {...heroIntro}>
-            <motion.div variants={introItem} className="pill glass-pill"><b>New</b> Timed coding round and spoken answers</motion.div>
-            <motion.h1 variants={reduce ? undefined : { hidden: {}, show: { transition: { staggerChildren: 0.06 } } }} aria-label={headline.join(' ')}>
-              {headline.map((w, i) => (
-                <React.Fragment key={i}>
-                  <motion.span
-                    className="hero-word"
-                    aria-hidden="true"
-                    variants={reduce ? undefined : {
-                      hidden: { opacity: 0, y: '0.5em', rotateX: -70, filter: 'blur(10px)' },
-                      show: { opacity: 1, y: 0, rotateX: 0, filter: 'blur(0px)', transition: { duration: 0.9, ease: [0.16, 1, 0.3, 1] } },
-                    }}
-                  >{w}</motion.span>{i < headline.length - 1 ? ' ' : ''}
-                </React.Fragment>
-              ))}
-            </motion.h1>
-            <motion.p variants={introItem} className="hero2-lede">
-              Upload your resume and sit a technical interview built around it. Answer well
-              and the questions get harder; struggle and they dig in. Then see exactly what to fix.
+          <motion.div className="lp-hero-copy" style={reduce ? undefined : { y: copyY, opacity: copyO }}>
+            <motion.div {...intro(0)} className="lp-badge"><span>New</span> Timed coding round and spoken answers</motion.div>
+            <motion.h1 {...intro(0.08)}>Interview practice<br />that pushes back.</motion.h1>
+            <motion.p {...intro(0.18)} className="lp-hero-lede">
+              Upload your resume and sit a technical interview built around it. Answer well and the
+              questions get harder; struggle and they dig in.
             </motion.p>
-            <motion.div variants={introItem} className="hero-actions">
-              <Magnetic><Link to={startHref} className="btn btn-primary btn-lg btn-arrow">{startLabel} <ArrowRight size={18} /></Link></Magnetic>
-              <a href="#how" className="btn btn-secondary btn-lg">See how it works</a>
+            <motion.div {...intro(0.28)} className="lp-hero-cta">
+              <Link to={startHref} className="lp-field">
+                <FileText size={18} strokeWidth={1.6} />
+                <span className="lp-field-text">Drop in your resume PDF</span>
+                <span className="lp-field-btn">{startLabel} <ArrowRight size={16} /></span>
+              </Link>
             </motion.div>
           </motion.div>
-        </motion.div>
 
-        <motion.div
-          className="hero2-circuit"
-          style={reduce ? undefined : { y: circuitY, scale: circuitScale }}
-          initial={reduce ? undefined : { opacity: 0 }}
-          animate={reduce ? undefined : { opacity: 1 }}
-          transition={{ duration: 1.2, delay: 0.5 }}
-        >
-          <motion.div className="circuit-3d" style={reduce ? undefined : { rotateX: circuitRotX, rotateY: circuitRotY }}>
-            <Circuit />
-          </motion.div>
-        </motion.div>
-      </section>
-
-      <div className="ticker" aria-hidden="true">
-        <div className="ticker-track">
-          {[...TICKER, ...TICKER].map((t, i) => {
-            const Icon = t.icon
-            return <span key={i} className="ticker-item"><Icon size={16} strokeWidth={1.7} />{t.text}</span>
-          })}
+          <div className="w-stage">
+            <HeroWidgets scrollY={scrollY} reduce={reduce} />
+          </div>
         </div>
-      </div>
-
-      <section id="how" className="how">
-        {wide && !reduce ? <RoundsDeck /> : <RoundsGrid />}
+        <Dial href={startHref} />
       </section>
 
+      {/* ── Stats ── */}
+      <section className="lp-stats" aria-label="At a glance">
+        <Reveal className="container">
+          <p className="lp-stats-title">One interview.<br /><span>Every part of it.</span></p>
+        </Reveal>
+        <Stagger className="container lp-stats-row" gap={0.08}>
+          {STATS.map(s => {
+            const Icon = s.icon
+            return (
+              <StaggerItem key={s.label} className="lp-stat">
+                <span className="lp-stat-icon"><Icon size={18} strokeWidth={1.6} /></span>
+                <span>
+                  <CountUp value={s.value} suffix={s.suffix || ''} className="lp-stat-num" />
+                  <span className="lp-stat-label">{s.label}</span>
+                </span>
+              </StaggerItem>
+            )
+          })}
+        </Stagger>
+      </section>
+
+      {/* ── How it works ── */}
+      <section id="how" className="lp-how">
+        {wide && !reduce ? <RoundsFlow /> : <RoundsGrid />}
+      </section>
+
+      {/* ── Features ── */}
       <section id="features" className="section">
         <div className="container">
-          <Reveal className="section-head center">
-            <Kicker n="02">Features</Kicker>
-            <MaskHeading text="Everything a real interview throws at you" />
-            <p className="section-lede">Built to feel like the room, not a quiz.</p>
-          </Reveal>
-          <Stagger className="bento" gap={0.08} onPointerMove={spot}>
-            {FEATURES.map(f => {
-              const Icon = f.icon
-              return (
-                <StaggerItem key={f.title} className={'bento-cell' + (f.wide ? ' is-wide' : '')}>
-                  <Tilt className="bento-card glass spot" max={5}>
-                    <span className="icon-chip"><Icon size={18} strokeWidth={1.7} /></span>
-                    <h3>{f.title}</h3>
-                    <p>{f.body}</p>
-                    <div className="bento-demo"><FeatureDemo kind={f.demo} /></div>
-                  </Tilt>
-                </StaggerItem>
-              )
-            })}
+          <div className="lp-head center">
+            <MaskHeading className="lp-h2" text="Everything a real interview throws at you." />
+            <p className="lp-lede">Built to feel like the room, not a quiz.</p>
+          </div>
+          <Stagger className="lp-bento" gap={0.08} onPointerMove={spot}>
+            {FEATURES.map(f => (
+              <StaggerItem key={f.title} className={'lp-bento-cell ' + f.span}>
+                <article className="lp-feature spot">
+                  <div className="lp-feature-visual"><FeatureVisual kind={f.visual} /></div>
+                  <h3>{f.title}</h3>
+                  <p>{f.body}</p>
+                </article>
+              </StaggerItem>
+            ))}
           </Stagger>
         </div>
       </section>
 
-      <section className="stats-band" aria-label="At a glance">
-        <Stagger className="container stats" gap={0.1}>
-          {STATS.map(s => (
-            <StaggerItem key={s.label} className="stat">
-              <CountUp value={s.value} suffix={s.suffix || ''} className="stat-num" />
-              <span className="stat-label">{s.label}</span>
-            </StaggerItem>
-          ))}
-        </Stagger>
-      </section>
-
-      <section id="report" className="showcase">
-        <Reveal className="container section-head center">
-          <Kicker n="03">The report</Kicker>
-          <MaskHeading text="Then you get the report" />
-          <p className="section-lede">A straight verdict, scores by topic, and a study plan that starts with the basics.</p>
-        </Reveal>
-        <Eclipse />
+      {/* ── Report ── */}
+      <section id="report" className="section lp-report">
+        <div className="container lp-head center">
+          <MaskHeading className="lp-h2" text="Then you get the report." />
+          <p className="lp-lede">A straight verdict, scores by topic, and a study plan that starts with the basics.</p>
+        </div>
         <div className="stage" ref={stageRef} aria-label="Preview of an interview report">
-          <motion.div className="stage-light" style={reduce ? undefined : { opacity: light }} aria-hidden="true" />
+          <div className="lp-report-glow" aria-hidden="true" />
           <div className="container">
-            <motion.div style={frameStyle}>
+            <motion.div style={frameStyle} className="lp-report-frame">
               <Tilt max={4} scale={1} glare={false}>
                 <AppPreview />
               </Tilt>
@@ -516,23 +571,22 @@ export default function Landing() {
         </div>
       </section>
 
-      <section id="follow-ups" className="section" style={{ paddingTop: 0 }}>
+      {/* ── Follow-ups ── */}
+      <section id="follow-ups" className="section">
         <div className="container split">
           <Reveal>
-            <Kicker n="04">Follow-ups</Kicker>
-            <MaskHeading text="Follow-ups that react to what you said" />
-            <p>
-              The deep-dive questions aren’t from a fixed list. Each one is written from
-              your resume and from the topics you found hardest in the
-              multiple-choice rounds.
+            <MaskHeading className="lp-h2" text="Follow-ups that react to what you said." />
+            <p className="lp-lede" style={{ marginTop: 16 }}>
+              The deep-dive questions aren’t from a fixed list. Each one is written from your resume
+              and from the topics you found hardest in the multiple-choice rounds.
             </p>
-            <p>
-              Get one right and the next goes deeper. Miss something and it comes back
-              to it from another angle, the way a real interviewer would.
+            <p className="lp-lede">
+              Get one right and the next goes deeper. Miss something and it comes back to it from
+              another angle, the way a real interviewer would.
             </p>
           </Reveal>
           <Tilt max={5} className="chat-tilt">
-            <Stagger className="panel glass" gap={0.5} delay={0.15} amount={0.4} style={{ display: 'flex', flexDirection: 'column', gap: 16 }} aria-label="Example exchange">
+            <Stagger className="panel lp-chat" gap={0.5} delay={0.15} amount={0.4} aria-label="Example exchange">
               <StaggerItem style={{ display: 'flex', flexDirection: 'column' }}>
                 <Turn who="them" level={2}>Your resume mentions PostgreSQL. Two transactions update the same row and one update is lost. What happened?</Turn>
               </StaggerItem>
@@ -547,55 +601,63 @@ export default function Landing() {
         </div>
       </section>
 
-      <section id="roles" className="section" style={{ paddingTop: 0 }}>
-        <div className="container">
-          <Reveal className="section-head center">
-            <Kicker n="05">Roles</Kicker>
-            <MaskHeading text="Built for the role you want" />
-            <p className="section-lede">Role questions and follow-ups change with your pick. Not listed? Type your own.</p>
+      {/* ── Roles ── */}
+      <section id="roles" className="section">
+        <div className="container lp-roles">
+          <div className="lp-roles-side">
+            <MaskHeading className="lp-h2" text="Built for the role you want." />
+            <p className="lp-roles-foot">Not listed? Type your own role and the questions follow it.</p>
+          </div>
+          <Stagger as="ul" className="lp-roles-list" gap={0.05}>
+            {ROLES.map(r => {
+              const Icon = r.icon
+              return (
+                <StaggerItem as="li" key={r.name}>
+                  <Link to={startHref} className="lp-role">
+                    <span className="lp-role-icon"><Icon size={18} strokeWidth={1.6} /></span>
+                    <span className="lp-role-name">{r.name}</span>
+                    <span className="lp-role-note">{r.note}</span>
+                    <ArrowUpRight size={18} className="lp-role-arrow" />
+                  </Link>
+                </StaggerItem>
+              )
+            })}
+          </Stagger>
+        </div>
+      </section>
+
+      {/* ── Closing ── */}
+      <section className="lp-closing" ref={closingRef}>
+        <div className="lp-frame lp-closing-frame">
+          <motion.div className="lp-aurora" aria-hidden="true" style={reduce ? undefined : { x: auroraX, rotate: auroraR }}>
+            <span className="lp-aurora-a" /><span className="lp-aurora-b" /><span className="lp-aurora-c" />
+          </motion.div>
+          <span className="lp-frame-stars" aria-hidden="true" />
+          <Reveal className="lp-closing-copy">
+            <MaskHeading className="lp-h2 lp-closing-h" text="Make your next interview a rehearsal." />
+            <p className="lp-lede">Free. All you need is a PDF of your resume.</p>
+            <Magnetic><Link to={startHref} className="btn btn-primary btn-lg btn-arrow">{startLabel} <ArrowRight size={18} /></Link></Magnetic>
           </Reveal>
         </div>
-        <ul className="visually-hidden">{ROLES.map(r => <li key={r.name}>{r.name}</li>)}</ul>
-        <div className="role-marquee" aria-hidden="true">
-          {[0, 5].map(shift => {
-            const row = [...ROLES.slice(shift), ...ROLES.slice(0, shift)]
-            return (
-              <div key={shift} className={'marquee-row' + (shift ? ' is-reverse' : '')}>
-                <div className="marquee-track">
-                  {[...row, ...row].map((r, i) => {
-                    const Icon = r.icon
-                    return <span key={i} className="role-chip glass-pill"><Icon size={16} strokeWidth={1.7} /> {r.name}</span>
-                  })}
-                </div>
-              </div>
-            )
-          })}
-        </div>
       </section>
 
-      <section className="closing" ref={closingRef}>
-        <Reveal className="container" style={{ position: 'relative', zIndex: 1 }}>
-          <MaskHeading text="Make your next interview a rehearsal." />
-          <p>Free. All you need is a PDF of your resume.</p>
-          <Magnetic><Link to={startHref} className="btn btn-primary btn-lg btn-arrow">{startLabel} <ArrowRight size={18} /></Link></Magnetic>
-        </Reveal>
-        <div className="closing-ridges" aria-hidden="true"><Ridgelines reduced={reduce} scrollRef={scrollRef} /></div>
-        <motion.div className="closing-planet" style={reduce ? undefined : { y: planetY }}>
-          <Eclipse />
-        </motion.div>
-      </section>
-
-      <footer className="landing-footer">
-        <div className="container landing-footer-inner">
-          <Wordmark />
-          <nav aria-label="Legal">
-            <Link to="/privacy">Privacy</Link>
-            <Link to="/terms">Terms</Link>
-          </nav>
-          <span>© 2026 InterviewAI</span>
+      {/* ── Footer ── */}
+      <footer className="lp-footer" ref={footRef}>
+        <div className="lp-frame lp-footer-frame">
+          <div className="lp-footer-top">
+            <Wordmark />
+            <nav aria-label="Footer">
+              <a href="#how">How it works</a>
+              <a href="#features">Features</a>
+              <a href="#roles">Roles</a>
+              <Link to="/privacy">Privacy</Link>
+              <Link to="/terms">Terms</Link>
+            </nav>
+            <span>© 2026 InterviewAI</span>
+          </div>
+          <motion.div className="lp-footer-mark" aria-hidden="true" style={reduce ? undefined : { y: markY }}>InterviewAI</motion.div>
         </div>
       </footer>
-      </div>
     </div>
   )
 }

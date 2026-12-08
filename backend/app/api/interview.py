@@ -168,7 +168,7 @@ async def _question_doc(db, state: Optional[Dict], q_id: str) -> Optional[Dict]:
 
 # ── Gemini deep-dive questions (adaptive phase only) ────────────────────────────
 
-ADAPTIVE_GENERATION_TIMEOUT = 20.0   # seconds; falls back to the question bank after this
+ADAPTIVE_GENERATION_TIMEOUT = 15.0   # seconds; falls back to the question bank after this
 
 
 async def _generate_next_adaptive_question(state: Dict) -> None:

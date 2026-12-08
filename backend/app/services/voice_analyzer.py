@@ -49,23 +49,24 @@ def analyze_audio(audio_bytes: bytes, sr: int = 16000) -> Dict[str, Any]:
         if duration < 1.0:
             return _default_features()
 
-        # ── Pitch Variance ────────────────────────────────────────────────────
-        f0, voiced_flag, _ = librosa.pyin(
-            y,
-            fmin=librosa.note_to_hz("C2"),
-            fmax=librosa.note_to_hz("C7"),
-        )
-        voiced_f0 = f0[voiced_flag == 1] if np.any(voiced_flag) else np.array([])
-        pitch_variance = float(np.std(voiced_f0)) if len(voiced_f0) > 0 else 0.0
-
         # ── Speech Rate (syllable estimation via energy peaks) ────────────────
         rms = librosa.feature.rms(y=y, frame_length=512, hop_length=256)[0]
         threshold = float(np.mean(rms)) * 0.5
+
+        # ── Pitch Variance ────────────────────────────────────────────────────
+        # YIN is ~50x faster than pYIN (seconds -> fraction of a second). It has
+        # no voicing decision, so keep only frames loud enough to be speech and
+        # within the human voice range.
+        hop = 256
+        f0 = librosa.yin(y, fmin=65.0, fmax=500.0, sr=sr, frame_length=1024, hop_length=hop)
+        n = min(len(f0), len(rms))
+        voiced = (rms[:n] > threshold) & (f0[:n] > 70.0) & (f0[:n] < 480.0)
+        voiced_f0 = f0[:n][voiced]
+        pitch_variance = float(np.std(voiced_f0)) if len(voiced_f0) > 0 else 0.0
         voiced_frames = np.sum(rms > threshold)
-        speech_rate = voiced_frames / duration  # proxy for syllables/sec
+        speech_rate = float(voiced_frames / duration)  # proxy for syllables/sec
 
         # ── Pause Frequency (silence > 300ms) ─────────────────────────────────
-        hop = 256
         silence_mask = rms < (threshold * 0.3)
         min_silence_frames = int(0.3 * sr / hop)  # 300ms in frames
 

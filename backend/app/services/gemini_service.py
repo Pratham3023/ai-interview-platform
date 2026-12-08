@@ -38,14 +38,14 @@ class GeminiService:
             self._model = genai.GenerativeModel(settings.GEMINI_MODEL)
             self._initialized = True
 
-    def _call(self, prompt: str) -> str:
+    def _call(self, prompt: str, models: Optional[List[str]] = None) -> str:
         """Synchronous Gemini call (wrapped async in callers)."""
         self._ensure_init()
         if not self._initialized:
             return ""
         
         # Candidate models to try in sequence
-        candidate_models = [settings.GEMINI_MODEL, "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"]
+        candidate_models = models or [settings.GEMINI_MODEL, "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"]
         tried = set()
         for model_name in candidate_models:
             if model_name in tried:
@@ -158,9 +158,11 @@ Return ONLY a JSON object, no markdown fences:
         import asyncio
         loop = asyncio.get_event_loop()
         try:
-            raw = await asyncio.wait_for(loop.run_in_executor(None, self._call, prompt), timeout=timeout)
+            # The candidate is waiting for this question: use the fast model only
+            fast = [settings.GEMINI_FAST_MODEL or settings.GEMINI_MODEL]
+            raw = await asyncio.wait_for(loop.run_in_executor(None, self._call, prompt, fast), timeout=timeout)
         except asyncio.TimeoutError:
-            logger.warning("Gemini adaptive question generation timed out")
+            logger.warning("Gemini adaptive question generation timed out after %.0fs", timeout)
             return None
         if not raw:
             return None

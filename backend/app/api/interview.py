@@ -15,6 +15,8 @@ Navigation model:
                     Coding answers submitted individually (real-time execution)
 """
 
+import re
+import math
 import uuid
 import json
 import random
@@ -22,7 +24,8 @@ import logging
 from datetime import datetime
 from typing import Optional, Dict, Any, List
 
-from fastapi import APIRouter, Depends, HTTPException
+import asyncio
+from fastapi import APIRouter, Depends, HTTPException, File, Form, UploadFile
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.database import get_mongo_db, get_redis
@@ -30,11 +33,14 @@ from app.api.auth import get_current_user
 from app.services.nlp_evaluator import nlp_evaluator
 from app.services.scoring_engine import scoring_engine
 from app.services.piston_service import piston_service
+from app.services.gemini_service import gemini_service
+from app.services.voice_analyzer import analyze_audio
 from app.schemas import (
     StartInterviewRequest, StartInterviewResponse,
     SubmitAnswerRequest, SubmitAnswerResponse,
     QuestionResponse,
     BatchAnswerRequest, BatchAnswerResponse, SingleAnswerPayload,
+    SectionTimeoutRequest,
 )
 from app.config import settings
 
@@ -44,8 +50,8 @@ router = APIRouter(prefix="/api/interview", tags=["interview"])
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
-# Feature toggle: Coding evaluation temporarily paused for improvements (don't delete code)
-ENABLE_CODING_PHASE = False
+# Feature toggle for the coding round (2 auto-graded Python questions)
+ENABLE_CODING_PHASE = True
 
 PHASE_ORDER  = ["aptitude_mcq", "role_mcq", "adaptive"] + (["coding"] if ENABLE_CODING_PHASE else [])
 PHASE_SIZES  = {"aptitude_mcq": 15, "role_mcq": 15, "adaptive": 5, "coding": 2}
@@ -59,6 +65,41 @@ TOTAL_QUESTIONS = 35 if not ENABLE_CODING_PHASE else 37
 
 # Navigable phases — questions delivered upfront; answers collected locally then batch-submitted
 NAVIGABLE_PHASES = {"aptitude_mcq", "role_mcq"} | ({"coding"} if ENABLE_CODING_PHASE else set())
+
+# ── Section timers ─────────────────────────────────────────────────────────────
+# Minutes allowed per question, by question style and difficulty.
+# A section's time limit is the sum over its questions, rounded up to a whole minute.
+MINUTES_PER_QUESTION = {
+    "mcq":    {"easy": 0.75, "medium": 1.0,  "hard": 1.5},
+    "open":   {"easy": 2.0,  "medium": 3.0,  "hard": 4.0},
+    "coding": {"easy": 10.0, "medium": 15.0, "hard": 25.0},
+}
+PHASE_STYLE = {"aptitude_mcq": "mcq", "role_mcq": "mcq", "adaptive": "open", "coding": "coding"}
+
+
+def _question_minutes(phase: str, difficulty: str) -> float:
+    table = MINUTES_PER_QUESTION[PHASE_STYLE[phase]]
+    return table.get((difficulty or "medium").lower(), table["medium"])
+
+
+async def _compute_section_time_limits(db, selected: Dict[str, List[str]]) -> Dict[str, int]:
+    """
+    Time limit (in seconds) for each section, from its questions' count and difficulty.
+    The adaptive section's difficulty changes as the candidate answers, so it is
+    budgeted at medium difficulty for every question.
+    """
+    limits: Dict[str, int] = {}
+    for phase in PHASE_ORDER:
+        ids = selected.get(phase, [])
+        if not ids:
+            continue
+        if phase == "adaptive":
+            minutes = PHASE_SIZES["adaptive"] * _question_minutes("adaptive", "medium")
+        else:
+            docs = await db.questions.find({"_id": {"$in": ids}}, {"difficulty": 1}).to_list(len(ids))
+            minutes = sum(_question_minutes(phase, d.get("difficulty")) for d in docs)
+        limits[phase] = int(math.ceil(minutes)) * 60
+    return limits
 
 # Map job roles to question category stored in DB
 ROLE_CATEGORY_MAP = {
@@ -83,12 +124,88 @@ def _role_to_category(job_role: str) -> str:
 # ── Redis helpers ──────────────────────────────────────────────────────────────
 
 async def _save_state(redis, session_id: str, state: Dict) -> None:
-    await redis.setex(f"session:{session_id}", settings.REDIS_SESSION_TTL, json.dumps(state))
+    raw = json.dumps(state)
+    await redis.setex(f"session:{session_id}", settings.REDIS_SESSION_TTL, raw)
+    # Mirror the state into the session document. Redis may be the in-memory
+    # fallback, which a backend restart wipes; the session document survives it.
+    try:
+        db = await get_mongo_db()
+        await db.sessions.update_one({"_id": session_id}, {"$set": {"live_state": raw}})
+    except Exception as e:
+        logger.warning("Could not mirror state for session %s: %s", session_id, e)
 
 
 async def _load_state(redis, session_id: str) -> Optional[Dict]:
     raw = await redis.get(f"session:{session_id}")
-    return json.loads(raw) if raw else None
+    if raw:
+        return json.loads(raw)
+    # Redis lost it (e.g. backend restart): restore from the session document.
+    try:
+        db = await get_mongo_db()
+        session = await db.sessions.find_one({"_id": session_id}, {"live_state": 1, "status": 1})
+    except Exception as e:
+        logger.warning("Could not read mirrored state for session %s: %s", session_id, e)
+        return None
+    if not session or not session.get("live_state") or session.get("status") != "active":
+        return None
+    raw = session["live_state"]
+    await redis.setex(f"session:{session_id}", settings.REDIS_SESSION_TTL, raw)
+    logger.info("Restored state for session %s from the session document", session_id)
+    return json.loads(raw)
+
+
+async def _question_doc(db, state: Optional[Dict], q_id: str) -> Optional[Dict]:
+    """
+    Look up a question by id. Gemini-written deep-dive questions live only in the
+    session state (never in the shared question bank), so check there first.
+    """
+    if state:
+        generated = (state.get("generated_questions") or {}).get(q_id)
+        if generated:
+            return generated
+    return await db.questions.find_one({"_id": q_id})
+
+
+# ── Gemini deep-dive questions (adaptive phase only) ────────────────────────────
+
+ADAPTIVE_GENERATION_TIMEOUT = 15.0   # seconds; falls back to the question bank after this
+
+
+async def _generate_next_adaptive_question(state: Dict) -> None:
+    """
+    After a deep-dive answer, ask Gemini to write the next deep-dive question from
+    the candidate's answers so far, and put it in the next adaptive slot.
+    If Gemini fails, the slot keeps the question pre-picked from the bank.
+    Only ever touches the adaptive phase.
+    """
+    ids = state["questions"].get("adaptive", [])
+    next_index = state["phase_index"] + 1
+    if next_index >= len(ids):
+        return
+    role_category = state.get("role_category", "software_engineering")
+    topics = ROLE_CATEGORY_TOPICS.get(role_category, ROLE_CATEGORY_TOPICS["software_engineering"])
+    generated = await gemini_service.generate_adaptive_question(
+        job_role=state.get("job_role", "Software Engineer"),
+        topics=topics,
+        difficulty=state.get("adaptive_difficulty", "medium"),
+        history=state.get("adaptive_history", []),
+        timeout=ADAPTIVE_GENERATION_TIMEOUT,
+    )
+    if not generated:
+        logger.info("Deep-dive Q%d: using the question bank (Gemini unavailable)", next_index + 1)
+        return
+    q_id = f"gen-{uuid.uuid4()}"
+    doc = {
+        "_id": q_id,
+        "type": "technical",
+        "requires_code": False,
+        "generated": True,
+        "role_category": role_category,
+        **generated,
+    }
+    state.setdefault("generated_questions", {})[q_id] = doc
+    ids[next_index] = q_id
+    logger.info("Deep-dive Q%d: generated by Gemini (%s, %s)", next_index + 1, doc["topic"], doc["difficulty"])
 
 
 # ── Question builder helper ────────────────────────────────────────────────────
@@ -102,7 +219,7 @@ def _build_q_response(
 ) -> QuestionResponse:
     return QuestionResponse(
         id=q["_id"],
-        question=q["question"],
+        question=_display_question_text(q),
         topic=q.get("topic", "General"),
         subtopic=q.get("subtopic"),
         difficulty=q.get("difficulty", "medium"),
@@ -116,7 +233,8 @@ def _build_q_response(
         q_in_phase=q_in_phase,
         total_in_phase=total_in_phase,
         overall_progress=overall_progress,
-        test_cases=q.get("test_cases", []),
+        # Hidden test cases never leave the server
+        test_cases=[tc for tc in q.get("test_cases", []) if not tc.get("hidden")],
         starter_code=q.get("starter_code"),
         method_name=q.get("method_name"),
     )
@@ -131,23 +249,60 @@ ROLE_CATEGORY_TOPICS = {
 
 # ── Pre-select all questions for a session ─────────────────────────────────────
 
-async def _preselect_questions(db, role_category: str) -> Dict[str, List[str]]:
+def _display_question_text(q: Dict) -> str:
+    """Question text as shown to the candidate: coding questions lose their "(Company Interview)" tag."""
+    text = q.get("question", "") or ""
+    if q.get("type") == "coding":
+        text = re.sub(r"^\(.*?\)\s*", "", text)
+    return text
+
+
+def _normalize_question_text(text: str) -> str:
+    """Question text without a "(Company Interview)" prefix, case and spacing, for duplicate checks."""
+    text = re.sub(r"^\(.*?\)\s*", "", text or "")
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+async def _seen_question_texts(db, user_id: Optional[str]) -> set:
+    """Normalized texts of every question this user was asked in earlier interviews."""
+    if not user_id:
+        return set()
+    seen = set()
+    cursor = db.sessions.find({"user_id": user_id}, {"answers.question_text": 1})
+    async for sess in cursor:
+        for ans in sess.get("answers", []):
+            if ans.get("question_text"):
+                seen.add(_normalize_question_text(ans["question_text"]))
+    return seen
+
+
+async def _preselect_questions(db, role_category: str, user_id: Optional[str] = None) -> Dict[str, List[str]]:
     """
     Randomly pick question IDs for all phases up front.
+    - No question appears twice in one interview, even when the bank holds
+      several copies of it (e.g. the same problem under different company tags).
+    - Questions the user saw in earlier interviews are used only when there
+      aren't enough new ones.
     Returns dict: {phase_name: [id, ...]}
     """
+    seen_before = await _seen_question_texts(db, user_id)
+    used_in_session: set = set()
 
     async def pick(query: Dict, count: int) -> List[str]:
-        try:
-            pipeline = [{"$match": query}, {"$sample": {"size": count * 3}}, {"$project": {"_id": 1}}]
-            docs = await db.questions.aggregate(pipeline).to_list(count * 3)
-            ids = [d["_id"] for d in docs]
-        except Exception:
-            cursor = db.questions.find(query, {"_id": 1})
-            docs = await cursor.to_list(count * 10)
-            ids = [d["_id"] for d in docs]
-        random.shuffle(ids)
-        return ids[:count]
+        docs = await db.questions.find(query, {"_id": 1, "question": 1}).to_list(None)
+        random.shuffle(docs)
+        fresh, repeats = [], []
+        texts_here = set()
+        for d in docs:
+            key = _normalize_question_text(d.get("question", ""))
+            if key in used_in_session or key in texts_here:
+                continue
+            texts_here.add(key)
+            (repeats if key in seen_before else fresh).append(d)
+        chosen = (fresh + repeats)[:count]
+        for d in chosen:
+            used_in_session.add(_normalize_question_text(d.get("question", "")))
+        return [d["_id"] for d in chosen]
 
     aptitude_ids = await pick({"type": "aptitude_mcq"}, 15)
     role_mcq_ids = await pick({"type": "role_mcq", "role_category": role_category}, 15)
@@ -157,18 +312,14 @@ async def _preselect_questions(db, role_category: str) -> Dict[str, List[str]]:
         role_mcq_ids += extra
 
     topics = ROLE_CATEGORY_TOPICS.get(role_category, ROLE_CATEGORY_TOPICS["software_engineering"])
-    adaptive_ids = await pick({"type": "technical", "topic": {"$in": topics}}, 10)
+    adaptive_ids = await pick({"type": "technical", "topic": {"$in": topics}}, 5)
     # Fallback for adaptive if not enough questions match the topic
     if len(adaptive_ids) < 5:
-        extra = await pick({"type": "technical"}, 10 - len(adaptive_ids))
+        extra = await pick({"type": "technical"}, 5 - len(adaptive_ids))
         adaptive_ids += extra
 
     if ENABLE_CODING_PHASE:
-        coding_ids   = await pick({"type": "coding",    "role_category": role_category},  3)
-        # Coding fallback
-        if len(coding_ids) < 2:
-            extra = await pick({"type": "coding", "role_category": "software_engineering"}, 2 - len(coding_ids))
-            coding_ids += extra
+        coding_ids = await _pick_coding_questions(pick, role_category)
     else:
         coding_ids = []
 
@@ -178,6 +329,28 @@ async def _preselect_questions(db, role_category: str) -> Dict[str, List[str]]:
         "adaptive":     adaptive_ids[:5],
         "coding":       coding_ids[:2] if ENABLE_CODING_PHASE else [],
     }
+
+
+async def _pick_coding_questions(pick, role_category: str) -> List[str]:
+    """
+    Pick 2 auto-gradable coding questions: one easy, then one medium or hard.
+    Falls back to the software engineering pool, then to any difficulty,
+    when the role doesn't have enough gradable questions.
+    """
+    chosen: List[str] = []
+    categories = [role_category] + (["software_engineering"] if role_category != "software_engineering" else [])
+    wanted = [{"difficulty": "easy"}, {"difficulty": {"$in": ["medium", "hard"]}}]
+    for diff_query in wanted:
+        for cat in categories:
+            ids = await pick({"type": "coding", "auto_gradable": True, "role_category": cat, **diff_query}, 1)
+            if ids:
+                chosen.append(ids[0])
+                break
+    for cat in categories:
+        if len(chosen) >= 2:
+            break
+        chosen += await pick({"type": "coding", "auto_gradable": True, "role_category": cat}, 2 - len(chosen))
+    return chosen[:2]
 
 
 # ── Fetch all question docs for navigable phases ──────────────────────────────
@@ -218,7 +391,7 @@ async def start_interview(
     role_category = _role_to_category(data.job_role)
 
     # Pre-select all question IDs
-    selected = await _preselect_questions(db, role_category)
+    selected = await _preselect_questions(db, role_category, current_user["_id"])
     if not selected["aptitude_mcq"]:
         raise HTTPException(status_code=422, detail="Question bank not seeded. Run seed_database.py first.")
 
@@ -258,7 +431,12 @@ async def start_interview(
         "questions_answered":       0,
         "submitted_phases":         [],
     }
+    section_time_limits = await _compute_section_time_limits(db, selected)
+    state["section_time_limits"] = section_time_limits
     await _save_state(redis, session_id, state)
+    await db.sessions.update_one(
+        {"_id": session_id}, {"$set": {"section_time_limits": section_time_limits}}
+    )
 
     # Fetch all navigable questions upfront (Phase 1 + Phase 2 + Coding)
     all_navigable = await _fetch_navigable_questions(db, selected)
@@ -271,6 +449,7 @@ async def start_interview(
         total_questions=TOTAL_QUESTIONS,
         message="Interview started! Navigate freely through MCQs and Coding questions.",
         all_navigable_questions=all_navigable,
+        section_time_limits=section_time_limits,
     )
 
 
@@ -431,8 +610,8 @@ async def submit_answer(
     phase_index = state["phase_index"]
     q_id        = data.question_id
 
-    # Fetch question doc
-    q_doc = await db.questions.find_one({"_id": q_id})
+    # Fetch question doc (bank question, or one Gemini wrote for this session)
+    q_doc = await _question_doc(db, state, q_id)
 
     # ── Build answer record based on phase ────────────────────────────────────
     if phase in ("aptitude_mcq", "role_mcq"):
@@ -451,14 +630,24 @@ async def submit_answer(
             state["adaptive_difficulty"] = "medium"
         else:
             state["adaptive_difficulty"] = "easy"
+        # Let Gemini write the next deep-dive question from the answers so far
+        state.setdefault("adaptive_history", []).append({
+            "question": answer_record.get("question_text", ""),
+            "answer": data.answer_text,
+            "topic": answer_record.get("topic"),
+            "score": last_composite,
+            "missed_keywords": answer_record.get("missed_keywords", []),
+        })
+        await _generate_next_adaptive_question(state)
     else:  # coding
         answer_record, evaluation = await _score_coding(data, q_doc, phase)
 
     # ── Persist answer ────────────────────────────────────────────────────────
-    await db.sessions.update_one(
-        {"_id": data.session_id},
-        {"$push": {"answers": answer_record}},
-    )
+    push = {"answers": answer_record}
+    if answer_record.get("prosodic_score") is not None:
+        # Feeds the session's confidence indicator on the results page
+        push["prosodic_scores"] = answer_record["prosodic_score"]
+    await db.sessions.update_one({"_id": data.session_id}, {"$push": push})
 
     # ── Advance to next question ───────────────────────────────────────────────
     state["phase_index"]        += 1
@@ -503,7 +692,7 @@ async def _score_mcq_single(
 
     answer_record = {
         "question_id":    data.question_id,
-        "question_text":  q_doc.get("question", "") if q_doc else "",
+        "question_text":  _display_question_text(q_doc) if q_doc else "",
         "topic":          q_doc.get("topic", "General") if q_doc else "General",
         "difficulty":     q_doc.get("difficulty", "medium") if q_doc else "medium",
         "question_type":  phase,
@@ -563,10 +752,16 @@ async def _score_adaptive(
         use_llm=False,
     )
 
+    # Voice confidence (Librosa) for a spoken answer. Typed answers have no audio
+    # and get the neutral 5.0, so they're neither rewarded nor penalised.
+    voice = (state.get("voice_features") or {}).get(data.question_id)
+    prosodic_score = voice["confidence_score"] if voice else None
+
     composite = scoring_engine.compute_composite_score(
         keyword_score=eval_result["keyword_score"],
         semantic_score=eval_result["semantic_score"],
         llm_score=eval_result.get("llm_score", eval_result["keyword_score"]),
+        prosodic_score=prosodic_score if prosodic_score is not None else 5.0,
     )
 
     answer_record = {
@@ -587,10 +782,14 @@ async def _score_adaptive(
         "composite_score": composite,
         "matched_keywords": eval_result.get("matched_keywords", []),
         "missed_keywords":  eval_result.get("missed_keywords", []),
+        "prosodic_score":   prosodic_score,
+        "voice_features":   voice,
+        "question_source":  "gemini" if (q_doc or {}).get("generated") else "bank",
         "answered_at":     datetime.utcnow(),
     }
     evaluation = {
         "type":             "adaptive",
+        "voice_confidence": prosodic_score,
         "keyword_score":    eval_result["keyword_score"],
         "semantic_score":   eval_result["semantic_score"],
         "composite_score":  composite,
@@ -606,16 +805,23 @@ async def _score_coding_single(
 ) -> tuple:
     """Run code via Piston and score (single coding question)."""
     language = data.language or "python"
-    result   = await piston_service.submit_and_wait(
+    q_doc = q_doc or {}
+    # Grade against visible + hidden test cases
+    result = await piston_service.evaluate_test_cases(
         source_code=data.answer_text,
         language=language,
-        stdin="",
+        test_cases=q_doc.get("test_cases", []),
+        method_name=q_doc.get("method_name"),
+        compare=q_doc.get("compare", "exact"),
+        arg_types=q_doc.get("arg_types"),
+        return_type=q_doc.get("return_type"),
+        include_hidden=True,
     )
     coding_score_10 = piston_service.calculate_coding_score(result)
 
     answer_record = {
         "question_id":    data.question_id,
-        "question_text":  q_doc.get("question", "") if q_doc else "",
+        "question_text":  _display_question_text(q_doc) if q_doc else "",
         "topic":          q_doc.get("topic", "Coding") if q_doc else "Coding",
         "difficulty":     q_doc.get("difficulty", "medium") if q_doc else "medium",
         "question_type":  "coding",
@@ -644,6 +850,10 @@ async def _score_coding_single(
         "compile_output": result.get("compile_output", ""),
         "coding_score":  coding_score_10,
         "accepted":      result.get("accepted", False),
+        "tests_passed":  result.get("passed"),
+        "tests_total":   result.get("total"),
+        "hidden_passed": result.get("hidden_passed"),
+        "hidden_total":  result.get("hidden_total"),
     }
     return answer_record, evaluation
 
@@ -680,7 +890,7 @@ async def _get_next_question(
     # Try current phase first
     ids = questions.get(phase, [])
     if phase_index < len(ids):
-        q_doc = await db.questions.find_one({"_id": ids[phase_index]})
+        q_doc = await _question_doc(db, state, ids[phase_index])
         if q_doc:
             total_in = PHASE_SIZES[phase]
             return _build_q_response(q_doc, phase, phase_index + 1, total_in, q_answered), phase
@@ -688,6 +898,10 @@ async def _get_next_question(
     # Advance to next phase (skip navigable phases — they are handled via /batch-answers)
     current_idx = PHASE_ORDER.index(phase) if phase in PHASE_ORDER else -1
     for next_phase in PHASE_ORDER[current_idx + 1:]:
+        if next_phase == "coding" and phase == "adaptive":
+            # Adaptive is finished: hand over to the coding round. The frontend
+            # already has the coding questions; it switches when it sees phase "coding".
+            return await _start_coding_phase(state, questions, q_answered, db)
         if next_phase in NAVIGABLE_PHASES:
             continue  # navigable phases are submitted via /batch-answers
         state["phase"]       = next_phase
@@ -702,6 +916,173 @@ async def _get_next_question(
     return None, "complete"
 
 
+async def _start_coding_phase(state: Dict, questions: Dict, q_answered: int, db) -> tuple:
+    """Mark the adaptive section done and move the session to the coding round."""
+    if "adaptive" not in state.setdefault("submitted_phases", []):
+        state["submitted_phases"].append("adaptive")
+    state["phase"] = "coding"
+    state["phase_index"] = 0
+    coding_ids = questions.get("coding", [])
+    if coding_ids:
+        q_doc = await db.questions.find_one({"_id": coding_ids[0]})
+        if q_doc:
+            return _build_q_response(q_doc, "coding", 1, PHASE_SIZES["coding"], q_answered), "coding"
+    return None, "complete"
+
+
+# ── Section time-out (adaptive) ─────────────────────────────────────────────────
+
+@router.post("/section-timeout", response_model=SubmitAnswerResponse)
+async def section_timeout(
+    data: SectionTimeoutRequest,
+    db:   AsyncIOMotorDatabase = Depends(get_mongo_db),
+    redis=Depends(get_redis),
+    current_user=Depends(get_current_user),
+):
+    """
+    Called when the adaptive section's timer runs out. Unanswered adaptive
+    questions are skipped and the session moves on to the coding round
+    (or completes when there is no coding round).
+    """
+    session = await db.sessions.find_one({"_id": data.session_id, "user_id": current_user["_id"]})
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    if session["status"] != "active":
+        return SubmitAnswerResponse(
+            evaluation={"status": "completed"}, next_question=None,
+            session_complete=True, message="Session already completed",
+        )
+    state = await _load_state(redis, data.session_id)
+    if not state:
+        raise HTTPException(status_code=400, detail="Session state expired. Please start a new interview.")
+    if data.phase != "adaptive" or state.get("phase") != "adaptive":
+        raise HTTPException(status_code=400, detail="Only the active adaptive section can time out here.")
+
+    next_q, next_phase = (None, "complete")
+    if ENABLE_CODING_PHASE:
+        next_q, next_phase = await _start_coding_phase(
+            state, state["questions"], state["questions_answered"], db
+        )
+    if next_q is None:
+        state["phase"] = "complete"
+        await db.sessions.update_one(
+            {"_id": data.session_id},
+            {"$set": {"status": "completed", "completed_at": datetime.utcnow()}},
+        )
+    await _save_state(redis, data.session_id, state)
+    return SubmitAnswerResponse(
+        evaluation={"status": "time_up"},
+        next_question=next_q,
+        session_complete=next_q is None,
+        message="Time's up for the Technical Deep-Dive.",
+        phase=next_phase,
+        phase_label=PHASE_LABELS.get(next_phase, ""),
+        overall_progress=state["questions_answered"],
+    )
+
+
+# ── Voice analysis (Librosa) for spoken deep-dive answers ─────────────────────
+
+MAX_VOICE_UPLOAD_BYTES = 15 * 1024 * 1024   # ~7 min of 16 kHz mono WAV
+
+
+@router.post("/voice-analysis")
+async def voice_analysis(
+    session_id: str = Form(...),
+    question_id: str = Form(...),
+    audio: UploadFile = File(...),
+    db:   AsyncIOMotorDatabase = Depends(get_mongo_db),
+    redis=Depends(get_redis),
+    current_user=Depends(get_current_user),
+):
+    """
+    Analyze the recording of a spoken deep-dive answer (16 kHz mono WAV) with
+    Librosa: pitch variation, speech rate and pauses -> confidence score 0-10.
+    The result is kept server-side and used when that answer is submitted.
+    """
+    session = await db.sessions.find_one({"_id": session_id, "user_id": current_user["_id"]})
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    if session.get("status") != "active":
+        raise HTTPException(status_code=400, detail="Session already completed")
+    state = await _load_state(redis, session_id)
+    if not state:
+        raise HTTPException(status_code=400, detail="Session state expired. Please start a new interview.")
+    ids = state["questions"].get("adaptive", [])
+    idx = state.get("phase_index", 0)
+    if state.get("phase") != "adaptive" or idx >= len(ids) or ids[idx] != question_id:
+        raise HTTPException(status_code=400, detail="Voice analysis is only for the current deep-dive question.")
+
+    audio_bytes = await audio.read(MAX_VOICE_UPLOAD_BYTES + 1)
+    if len(audio_bytes) > MAX_VOICE_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Recording is too long.")
+    if len(audio_bytes) < 1000:
+        raise HTTPException(status_code=400, detail="Recording is empty.")
+
+    # Librosa is CPU-bound; keep it off the event loop
+    features = await asyncio.to_thread(analyze_audio, audio_bytes)
+    if features.get("duration_seconds", 0) < 1.0:
+        return {"analyzed": False, "reason": "Recording too short or unreadable", **features}
+
+    state = await _load_state(redis, session_id)   # re-read: an answer may have landed meanwhile
+    cur_ids = (state or {}).get("questions", {}).get("adaptive", [])
+    if (not state or state.get("phase") != "adaptive" or state.get("phase_index") != idx
+            or idx >= len(cur_ids) or cur_ids[idx] != question_id):
+        return {"analyzed": False, "reason": "Question already answered", **features}
+    state.setdefault("voice_features", {})[question_id] = features
+    await _save_state(redis, session_id, state)
+    return {"analyzed": True, **features}
+
+
+# ── Resume after a page refresh ───────────────────────────────────────────────
+
+@router.get("/{session_id}/resume")
+async def resume_session(
+    session_id: str,
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    redis=Depends(get_redis),
+    current_user=Depends(get_current_user),
+):
+    """
+    Everything the interview page needs to pick up where it was after a reload:
+    the navigable questions (hidden tests stripped), the server-side phase, the
+    current deep-dive question and the section time limits.
+    """
+    session = await db.sessions.find_one({"_id": session_id, "user_id": current_user["_id"]})
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    if session.get("status") != "active":
+        return {"status": session.get("status", "completed")}
+
+    state = await _load_state(redis, session_id)
+    if not state:
+        raise HTTPException(status_code=410, detail="This interview can no longer be resumed. Please start a new interview.")
+
+    questions = state.get("questions", {})
+    phase = state.get("phase", "aptitude_mcq")
+    phase_index = state.get("phase_index", 0)
+
+    current_adaptive = None
+    if phase == "adaptive":
+        ids = questions.get("adaptive", [])
+        if phase_index < len(ids):
+            q_doc = await _question_doc(db, state, ids[phase_index])
+            if q_doc:
+                current_adaptive = _build_q_response(
+                    q_doc, "adaptive", phase_index + 1, PHASE_SIZES["adaptive"], state.get("questions_answered", 0)
+                )
+
+    return {
+        "status": "active",
+        "phase": phase,
+        "submitted_phases": state.get("submitted_phases", []),
+        "all_navigable_questions": await _fetch_navigable_questions(db, questions),
+        "current_adaptive_question": current_adaptive,
+        "adaptive_index": phase_index if phase == "adaptive" else 0,
+        "section_time_limits": state.get("section_time_limits") or session.get("section_time_limits", {}),
+    }
+
+
 # ── Get Session ────────────────────────────────────────────────────────────────
 
 @router.get("/{session_id}")
@@ -714,6 +1095,7 @@ async def get_session(
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
     session["id"] = session.pop("_id")
+    session.pop("live_state", None)
     # Strip correct_option from answers before returning
     for ans in session.get("answers", []):
         ans.pop("correct_option", None)
@@ -731,6 +1113,7 @@ async def list_sessions(
     sessions = await db.sessions.find({"user_id": current_user["_id"]}).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
     for s in sessions:
         s["id"] = s.pop("_id")
+        s.pop("live_state", None)
     return sessions
 
 

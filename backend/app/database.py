@@ -101,9 +101,6 @@ class PersistentDatabase:
 async def _seed_questions_if_needed(db):
     """Seed initial interview questions if the questions collection is empty."""
     try:
-        count = await db.questions.count_documents({})
-        if count > 0:
-            return
         questions_path = Path(__file__).resolve().parent.parent / "data" / "questions.json"
         if not questions_path.exists():
             logger.warning("questions.json not found at %s", questions_path)
@@ -112,9 +109,24 @@ async def _seed_questions_if_needed(db):
         with open(questions_path, "r", encoding="utf-8") as f:
             questions = json.load(f)
 
+        count = await db.questions.count_documents({})
+        if count > 0:
+            # Already seeded: keep questions that have a fixed _id in sync with
+            # questions.json, so new questions, difficulties and test cases reach
+            # existing databases without a manual re-seed.
+            synced = 0
+            for q in questions:
+                if "_id" in q:
+                    await db.questions.replace_one({"_id": q["_id"]}, q, upsert=True)
+                    synced += 1
+            logger.info("Synced %d questions from questions.json.", synced)
+            return
+
         for q in questions:
             if "_id" not in q:
-                q["_id"] = str(uuid.uuid4())
+                # Same text -> same id on every seed, so sessions that reference these
+                # questions still find them after the fallback database is re-seeded.
+                q["_id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, "interview-question:" + q.get("question", "")))
 
         await db.questions.insert_many(questions)
         logger.info("Successfully auto-seeded %d questions into database.", len(questions))

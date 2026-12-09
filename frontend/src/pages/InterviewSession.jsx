@@ -8,11 +8,13 @@ import { interviewAPI, codingAPI, scoringAPI } from '../services/api'
 import Editor from '@monaco-editor/react'
 import toast from 'react-hot-toast'
 import AudioWaveform from '../components/AudioWaveform'
+import WavRecorder from '../utils/wavRecorder'
+import SectionTimer, { useSectionTimer, clearSectionTimers } from '../components/SectionTimer'
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
-// Feature toggle: Coding evaluation temporarily paused for improvements (code preserved)
-const ENABLE_CODING_PHASE = false
+// Feature toggle for the coding round (2 auto-graded Python questions)
+const ENABLE_CODING_PHASE = true
 
 const DIFFICULTY_COLOR = { easy: 'var(--success)', medium: 'var(--warning)', hard: 'var(--danger)' }
 const TYPE_BADGE = {
@@ -27,17 +29,30 @@ const PHASE_META = {
   coding:       { label: 'Coding' },
   adaptive:     { label: 'Follow-ups' },
 }
+const SECTION_LABEL = {
+  aptitude_mcq: 'General Aptitude',
+  role_mcq:     'Role Knowledge',
+  adaptive:     'Technical Deep-Dive',
+  coding:       'Coding Challenge',
+}
 
+// Coding questions are graded by running Python test cases on the server,
+// so Python is the only language offered for now.
 const LANGUAGE_IDS = [
   { id: 71, name: 'Python',     lang: 'python'     },
-  { id: 62, name: 'Java',       lang: 'java'       },
-  { id: 54, name: 'C++',        lang: 'cpp'        },
-  { id: 50, name: 'C',          lang: 'c'          },
-  { id: 63, name: 'JavaScript', lang: 'javascript' },
 ]
 
 function getLangName(langId) {
   return LANGUAGE_IDS.find(l => l.id === langId)?.lang || 'python'
+}
+
+const DEFAULT_CODE = '# Write your solution here\n'
+
+// ── Draft saved in the browser, so a page refresh keeps the candidate's work ──
+// { phase, currentQId, answers: {questionId: {selectedOption, answer, code, langId, codeResult}}, adaptiveDraft: {id, text} }
+const draftKey = (sessionId) => `interview-draft:${sessionId}`
+function readDraft(sessionId) {
+  try { return JSON.parse(localStorage.getItem(draftKey(sessionId))) || null } catch { return null }
 }
 
 // ── Memoized Editor ────────────────────────────────────────────────────────────
@@ -64,9 +79,13 @@ export default function InterviewSession() {
   const [currentQ, setCurrentQ]           = useState(routeState?.firstQuestion || null)
   const [sessionPhase, setSessionPhase]   = useState('aptitude_mcq')
   const [paletteOpen, setPaletteOpen]     = useState(true)
+  const [sectionTimeLimits, setSectionTimeLimits] = useState(routeState?.sectionTimeLimits || {})
 
   // Local answer state keyed by question_id
-  const [localAnswers, setLocalAnswers]   = useState({})
+  const [localAnswers, setLocalAnswers]   = useState(() => readDraft(sessionId)?.answers || {})
+  // False until the page has re-synced with the server (after a refresh, or on first load).
+  // The section timer and auto-submit stay off until then.
+  const [restored, setRestored]           = useState(false)
 
   // Current question inputs
   const [selectedOption, setSelectedOption] = useState('')
@@ -86,38 +105,105 @@ export default function InterviewSession() {
   const [thinkingMsg, setThinkingMsg]     = useState('')
   const [isListening, setIsListening]     = useState(false)
   const recognitionRef = useRef(null)
+  // Voice confidence: record spoken answers as WAV for the backend's Librosa analysis
+  const recorderRef = useRef(null)
+  const voiceUploadRef = useRef(null)   // pending upload promise for the current question
+  const latestRef = useRef({})          // latest uploadVoice + question id for recognition callbacks
+  const [voiceStatus, setVoiceStatus] = useState('')   // '', 'analyzing', 'done', 'skipped'
 
   // ── Block Browser Back Button ────────────────────────────────────────────────
   useEffect(() => {
     const handlePopState = () => {
-      window.history.pushState(null, '', window.location.pathname)
+      // Keep the router's history state (it holds the questions) so a reload still has it
+      window.history.pushState(window.history.state, '', window.location.pathname)
       toast.error("Back navigation is disabled during the interview.")
     }
-    window.history.pushState(null, '', window.location.pathname)
+    window.history.pushState(window.history.state, '', window.location.pathname)
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
   }, [])
 
-  // ── Session Recovery on Refresh or Direct Navigation ───────────────────────
+  // ── Resume: re-sync with the server on load (fresh start, refresh or direct link) ──
+  // The server decides whether we're in MCQs, the deep-dive, coding or done.
+  // Aptitude → Role happens only in the browser, so that choice comes from the saved draft.
   useEffect(() => {
-    if ((!navigableQuestions || navigableQuestions.length === 0) && sessionId) {
-      interviewAPI.getSession(sessionId)
-        .then(data => {
-          if (data?.all_navigable_questions && data.all_navigable_questions.length > 0) {
-            setNavigableQuestions(data.all_navigable_questions)
-            if (!currentQ) {
-              setCurrentQ(data.first_question || data.all_navigable_questions[0])
-            }
-          } else if (data?.current_question && !currentQ) {
-            setCurrentQ(data.current_question)
-          }
-        })
-        .catch(err => {
-          console.error('Failed to restore session:', err)
-        })
-    }
-  }, [sessionId, navigableQuestions, currentQ])
+    let cancelled = false
+    interviewAPI.resumeSession(sessionId)
+      .then(data => {
+        if (cancelled) return
+        if (data.status !== 'active') {
+          localStorage.removeItem(draftKey(sessionId))
+          navigate(`/results/${sessionId}`, { replace: true })
+          return
+        }
+        const draft = readDraft(sessionId) || {}
+        const answers = draft.answers || {}
+        const qs = data.all_navigable_questions || []
+        setNavigableQuestions(qs)
+        setSectionTimeLimits(data.section_time_limits || {})
+        setLocalAnswers(answers)
 
+        let phase = draft.phase === 'role_mcq' ? 'role_mcq' : 'aptitude_mcq'
+        if (data.phase === 'adaptive' && data.current_adaptive_question) phase = 'adaptive'
+        else if (data.phase === 'coding') phase = 'coding'
+        setSessionPhase(phase)
+
+        if (phase === 'adaptive') {
+          const q = data.current_adaptive_question
+          setAdaptiveQ(q)
+          setAdaptiveIdx(data.adaptive_index || 0)
+          setCurrentQ(q)
+          setPaletteOpen(false)
+          setSelectedOption('')
+          setAnswer(draft.adaptiveDraft?.id === q.id ? draft.adaptiveDraft.text || '' : '')
+        } else {
+          const inPhase = qs.filter(q => q.phase === phase)
+          const q = inPhase.find(x => x.id === draft.currentQId) || inPhase[0]
+          if (q) {
+            const saved = answers[q.id] || {}
+            setCurrentQ(q)
+            setSelectedOption(saved.selectedOption || '')
+            setAnswer(saved.answer || '')
+            setCode(saved.code || q.starter_code || DEFAULT_CODE)
+            setLangId(saved.langId || 71)
+            setCodeResult(saved.codeResult || null)
+          }
+        }
+        setRestored(true)
+      })
+      .catch(err => {
+        if (cancelled) return
+        if (routeState?.allNavigableQuestions?.length) {
+          // Just started and the resume call failed: carry on with what /start returned.
+          setRestored(true)
+          return
+        }
+        toast.error(err.message || 'This interview can no longer be resumed.')
+        navigate('/dashboard', { replace: true })
+      })
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId])
+
+  // ── Keep a draft of every answer in the browser (debounced) ─────────────────
+  useEffect(() => {
+    if (!restored || !currentQ) return undefined
+    const t = setTimeout(() => {
+      const answers = { ...localAnswers }
+      if (sessionPhase !== 'adaptive') {
+        answers[currentQ.id] = { selectedOption, answer, code, langId, codeResult }
+      }
+      try {
+        localStorage.setItem(draftKey(sessionId), JSON.stringify({
+          phase: sessionPhase,
+          currentQId: currentQ.id,
+          answers,
+          adaptiveDraft: sessionPhase === 'adaptive' ? { id: currentQ.id, text: answer } : null,
+        }))
+      } catch { /* storage full or blocked: the interview still works, just without the draft */ }
+    }, 400)
+    return () => clearTimeout(t)
+  }, [restored, sessionId, sessionPhase, currentQ, localAnswers, selectedOption, answer, code, langId, codeResult])
   // ── Speech Recognition ───────────────────────────────────────────────────────
 
   useEffect(() => {
@@ -130,18 +216,79 @@ export default function InterviewSession() {
         const t = Array.from(e.results).map(x => x[0].transcript).join('')
         setAnswer(t)
       }
-      r.onerror = () => setIsListening(false)
-      r.onend   = () => setIsListening(false)
+      // The browser can end recognition on its own (e.g. after silence): stop the
+      // recording too and send it for voice analysis.
+      const ended = () => {
+        setIsListening(false)
+        if (recorderRef.current?.node) {
+          recorderRef.current.stop()
+          latestRef.current.uploadVoice?.(latestRef.current.questionId)
+        }
+      }
+      r.onerror = ended
+      r.onend   = ended
       recognitionRef.current = r
     }
     return () => recognitionRef.current?.stop()
   }, [])
 
-  const toggleListening = () => {
-    if (!recognitionRef.current) return toast.error('Speech not supported')
-    if (isListening) { recognitionRef.current.stop(); setIsListening(false) }
-    else             { recognitionRef.current.start(); setIsListening(true); toast.success('Listening...') }
+  const getRecorder = () => {
+    if (!recorderRef.current) recorderRef.current = new WavRecorder()
+    return recorderRef.current
   }
+
+  // Send the recording of the current deep-dive answer for voice analysis.
+  const uploadVoice = (questionId) => {
+    const rec = recorderRef.current
+    if (!rec || rec.duration < 1.5 || !questionId) return null
+    const wav = rec.toWav()
+    if (!wav) return null
+    setVoiceStatus('analyzing')
+    const p = interviewAPI.voiceAnalysis(sessionId, questionId, wav)
+      .then(r => setVoiceStatus(r?.analyzed ? 'done' : 'skipped'))
+      .catch(err => { console.warn('Voice analysis failed:', err); setVoiceStatus('skipped') })
+    voiceUploadRef.current = p
+    return p
+  }
+
+  latestRef.current = { uploadVoice, questionId: currentQ?.id }
+
+  const stopListening = () => {
+    if (!isListening) return null
+    recognitionRef.current?.stop()
+    recorderRef.current?.stop()
+    setIsListening(false)
+    return uploadVoice(currentQ?.id)
+  }
+
+  // Wait for a pending voice upload so the answer is scored with it (max ~15s).
+  const waitForVoice = async () => {
+    const p = stopListening() || voiceUploadRef.current
+    if (p) await Promise.race([p, new Promise(r => setTimeout(r, 15000))])
+  }
+
+  const toggleListening = async () => {
+    if (!recognitionRef.current) return toast.error('Speech not supported')
+    if (isListening) { stopListening(); return }
+    recognitionRef.current.start()
+    setIsListening(true)
+    toast.success('Listening...')
+    try {
+      await getRecorder().start()
+    } catch (err) {
+      // Mic recording blocked or unavailable: dictation still works, just no voice score
+      console.warn('Voice recording unavailable:', err)
+    }
+  }
+
+  // New deep-dive question: start a fresh recording
+  useEffect(() => {
+    recorderRef.current?.reset()
+    voiceUploadRef.current = null
+    setVoiceStatus('')
+  }, [currentQ?.id])
+
+  useEffect(() => () => recorderRef.current?.reset(), [])
 
   const speakQuestion = (text) => {
     if ('speechSynthesis' in window) {
@@ -153,8 +300,10 @@ export default function InterviewSession() {
   }
 
   useEffect(() => {
-    if (currentQ?.question && sessionPhase === 'adaptive') speakQuestion(currentQ.question)
-  }, [currentQ?.id, sessionPhase])
+    // Questions are read only when the candidate presses "Read aloud".
+    // Stop any reading in progress when the question changes or the page closes.
+    return () => { if ('speechSynthesis' in window) window.speechSynthesis.cancel() }
+  }, [currentQ?.id])
 
   // ── Save current answer to local map ─────────────────────────────────────────
 
@@ -207,9 +356,79 @@ export default function InterviewSession() {
     }
   }
 
+  // ── Section transitions ───────────────────────────────────────────────────────
+
+  const finishInterview = (msg = 'Interview complete! Computing scores...') => {
+    clearSectionTimers(sessionId)
+    localStorage.removeItem(draftKey(sessionId))
+    toast.success(msg)
+    scoringAPI.compute(sessionId).catch(e => console.warn('Pre-compute notice:', e))
+    navigate(`/results/${sessionId}`)
+  }
+
+  const enterCodingSection = (msg) => {
+    setSessionPhase('coding')
+    setPaletteOpen(true)
+    setAnswer('')
+    const firstCQ = navigableQuestions.find(q => q.phase === 'coding')
+    if (firstCQ) { setCurrentQ(firstCQ); setCode(firstCQ.starter_code || '# Write your solution here\n'); setCodeResult(null); setLangId(71) }
+    toast.success(msg)
+  }
+
+  // Aptitude → Role Knowledge happens on the client; both MCQ sections are submitted together.
+  const goToRoleSection = (timedOut = false) => {
+    saveCurrentAnswerLocally()
+    const firstRole = navigableQuestions.find(q => q.phase === 'role_mcq')
+    setSessionPhase('role_mcq')
+    if (firstRole) {
+      const saved = localAnswers[firstRole.id]
+      setSelectedOption(saved?.selectedOption || '')
+      setCurrentQ(firstRole)
+    }
+    toast.success(timedOut ? "Time's up for General Aptitude. Now: Role Knowledge" : 'Now: Role Knowledge')
+  }
+
+  // Adaptive section ran out of time: keep a typed answer, skip the rest.
+  const handleAdaptiveTimeout = async () => {
+    setSubmitting(true)
+    setThinkingMsg("Time's up. Saving your answer...")
+    try {
+      await waitForVoice()
+      if (answer.trim() && adaptiveQ) {
+        const resp = await interviewAPI.submitAnswer({
+          session_id: sessionId, question_id: adaptiveQ.id,
+          answer_text: answer, selected_option: null, language: 'python',
+        })
+        if (resp.session_complete) return finishInterview("Time's up! Computing scores...")
+        if (resp.next_question?.phase === 'coding') return enterCodingSection("Time's up for the Deep-Dive. Now: Coding Challenge")
+      }
+      const resp = await interviewAPI.sectionTimeout({ session_id: sessionId, phase: 'adaptive' })
+      if (resp.session_complete || !resp.next_question) return finishInterview("Time's up! Computing scores...")
+      enterCodingSection("Time's up for the Deep-Dive. Now: Coding Challenge")
+    } catch (err) {
+      if (err.message && err.message.toLowerCase().includes('already completed')) return finishInterview()
+      toast.error(err.message || 'Failed to end the section')
+    } finally {
+      setThinkingMsg('')
+      setSubmitting(false)
+    }
+  }
+
+  const handleSectionExpire = () => {
+    if (submitting) return
+    if (sessionPhase === 'aptitude_mcq') goToRoleSection(true)
+    else if (sessionPhase === 'role_mcq') handleBatchSubmit('all_mcqs', true)
+    else if (sessionPhase === 'adaptive') handleAdaptiveTimeout()
+    else if (sessionPhase === 'coding') handleBatchSubmit('coding', true)
+  }
+
+  const sectionLimit = sectionTimeLimits[sessionPhase] || 0
+  // No timer (and no auto-submit) until the page knows which section it is really in
+  const timeRemaining = useSectionTimer(sessionId, sessionPhase, restored ? sectionLimit : 0, handleSectionExpire)
+
   // ── Batch submit ──────────────────────────────────────────────────────────────
 
-  const handleBatchSubmit = async (phase) => {
+  const handleBatchSubmit = async (phase, timedOut = false) => {
     saveCurrentAnswerLocally()
 
     const getPhaseAnswers = (p) => {
@@ -227,7 +446,10 @@ export default function InterviewSession() {
     }
 
     setSubmitting(true)
-    const msgs = ['Submitting answers...', 'Evaluating...', 'Loading next phase...']
+    if (timedOut) toast(`Time's up for ${SECTION_LABEL[sessionPhase] || 'this section'}. Submitting your answers.`)
+    const msgs = phase === 'coding'
+      ? ['Submitting code...', 'Running hidden tests...', 'Scoring...']
+      : ['Submitting answers...', 'Evaluating...', 'Loading next phase...']
     let mi = 0
     setThinkingMsg(msgs[0])
     const iv = setInterval(() => { mi = (mi + 1) % msgs.length; setThinkingMsg(msgs[mi]) }, 2000)
@@ -243,9 +465,7 @@ export default function InterviewSession() {
       clearInterval(iv)
 
       if (resp.session_complete) {
-        toast.success('Interview complete! Computing scores...')
-        scoringAPI.compute(sessionId).catch(e => console.warn('Pre-compute notice:', e))
-        navigate(`/results/${sessionId}`)
+        finishInterview()
         return
       }
 
@@ -262,11 +482,7 @@ export default function InterviewSession() {
         }
         toast.success('MCQs submitted! Now: Technical Deep-Dive')
       } else if (np === 'coding' && ENABLE_CODING_PHASE) {
-        setSessionPhase('coding')
-        setPaletteOpen(true)
-        const firstCQ = navigableQuestions.find(q => q.phase === 'coding')
-        if (firstCQ) { setCurrentQ(firstCQ); setCode(firstCQ.starter_code || '# Write your solution here\n'); setCodeResult(null); setLangId(71) }
-        toast.success('Adaptive done! Now: Coding Challenge')
+        enterCodingSection('Now: Coding Challenge')
       } else {
         toast.success(resp.message || 'Phase submitted!')
       }
@@ -289,14 +505,14 @@ export default function InterviewSession() {
   const handleAdaptiveSubmit = async () => {
     if (!answer.trim()) return toast.error('Please provide an answer')
     setSubmitting(true)
-    if (isListening) { recognitionRef.current?.stop(); setIsListening(false) }
 
-    const msgs = ['Submitting...', 'Evaluating...', 'Next question...']
+    const msgs = ['Submitting...', 'Evaluating...', 'Writing your next question...']
     let mi = 0
     setThinkingMsg(msgs[0])
     const iv = setInterval(() => { mi = (mi + 1) % msgs.length; setThinkingMsg(msgs[mi]) }, 2000)
 
     try {
+      await waitForVoice()
       const resp = await interviewAPI.submitAnswer({
         session_id: sessionId, question_id: adaptiveQ.id,
         answer_text: answer, selected_option: null, language: 'python',
@@ -304,20 +520,14 @@ export default function InterviewSession() {
       clearInterval(iv)
 
       if (resp.session_complete) {
-        toast.success('Interview complete! Computing scores...')
-        scoringAPI.compute(sessionId).catch(e => console.warn('Pre-compute notice:', e))
-        navigate(`/results/${sessionId}`)
+        finishInterview()
         return
       }
 
       if (resp.next_question) {
         const nq = resp.next_question
         if (nq.phase === 'coding' && ENABLE_CODING_PHASE) {
-          setSessionPhase('coding')
-          setPaletteOpen(true)
-          const firstCQ = navigableQuestions.find(q => q.phase === 'coding')
-          if (firstCQ) { setCurrentQ(firstCQ); setCode(firstCQ.starter_code || '# Write your solution here\n'); setCodeResult(null); setLangId(71) }
-          toast.success('Deep-Dive done! Now: Coding Challenge')
+          enterCodingSection('Deep-Dive done! Now: Coding Challenge')
         } else if (nq.phase !== 'coding') {
           setAdaptiveQ(nq)
           setAdaptiveIdx(p => p + 1)
@@ -326,9 +536,7 @@ export default function InterviewSession() {
           if (resp.message) toast.success(resp.message)
         } else {
           // Coding paused: complete interview session
-          toast.success('Interview complete! Computing scores...')
-          scoringAPI.compute(sessionId).catch(e => console.warn('Pre-compute notice:', e))
-          navigate(`/results/${sessionId}`)
+          finishInterview()
           return
         }
       }
@@ -348,7 +556,7 @@ export default function InterviewSession() {
 
   // ── Render ────────────────────────────────────────────────────────────────────
 
-  if (!currentQ) return (
+  if (!currentQ || !restored) return (
     <div className="page-wrapper-md" aria-busy="true" style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingTop: 80 }}>
       <div className="skeleton" style={{ width: '40%', height: 22 }} />
       <div className="skeleton" style={{ width: '90%', height: 30 }} />
@@ -380,11 +588,13 @@ export default function InterviewSession() {
     { phase: 'aptitude_mcq', questions: navigableQuestions.filter(q => q.phase === 'aptitude_mcq') },
     { phase: 'role_mcq',     questions: navigableQuestions.filter(q => q.phase === 'role_mcq') },
     ...(ENABLE_CODING_PHASE ? [{ phase: 'coding', questions: navigableQuestions.filter(q => q.phase === 'coding') }] : []),
-  ].filter(g => g.questions.length > 0)
+  ].filter(g => g.questions.length > 0 && g.phase === sessionPhase)
 
   const unansweredMcqs = navigableQuestions.filter(
-    q => (q.phase === 'aptitude_mcq' || q.phase === 'role_mcq') && !answeredIds.has(q.id)
+    q => q.phase === sessionPhase && !answeredIds.has(q.id)
   ).length
+  const sectionQuestions = navigableQuestions.filter(q => q.phase === sessionPhase)
+  const sectionAnswered  = sectionQuestions.filter(q => answeredIds.has(q.id)).length
 
   const difficultyBadge = (d) =>
     d === 'easy' ? 'badge-success' : d === 'hard' ? 'badge-error' : 'badge-warning'
@@ -422,11 +632,11 @@ export default function InterviewSession() {
                   </button>
                 </div>
                 <div className="text-secondary tabular" style={{ fontSize: '0.92rem', marginBottom: 8 }}>
-                  {answeredIds.size} of {totalNavigable} answered
+                  {sectionAnswered} of {sectionQuestions.length} answered
                 </div>
                 <div className="progress-bar">
                   <div className="progress-fill" style={{
-                    width: `${totalNavigable ? Math.round((answeredIds.size / totalNavigable) * 100) : 0}%`,
+                    width: `${sectionQuestions.length ? Math.round((sectionAnswered / sectionQuestions.length) * 100) : 0}%`,
                     transition: 'width 0.3s ease',
                   }} />
                 </div>
@@ -466,7 +676,11 @@ export default function InterviewSession() {
               </div>
 
               <div style={{ borderTop: '1px solid var(--rule)', padding: 16 }}>
-                {sessionPhase !== 'coding' ? (
+                {sessionPhase === 'aptitude_mcq' ? (
+                  <button onClick={() => goToRoleSection()} disabled={submitting} className="btn btn-primary btn-full">
+                    Continue to role questions
+                  </button>
+                ) : sessionPhase !== 'coding' ? (
                   <button onClick={() => handleBatchSubmit('all_mcqs')} disabled={submitting} className="btn btn-primary btn-full">
                     {submitting ? <><span className="spinner" /> {thinkingMsg || 'Submitting…'}</> : 'Submit answers'}
                   </button>
@@ -494,6 +708,7 @@ export default function InterviewSession() {
           </span>
 
           <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 14 }}>
+            <SectionTimer remaining={timeRemaining} limitSeconds={sectionLimit} label={SECTION_LABEL[sessionPhase] || 'Section'} />
             <span className="text-secondary tabular" style={{ fontSize: '0.9rem', whiteSpace: 'nowrap' }}>
               {progressPercent}% done
             </span>
@@ -523,7 +738,10 @@ export default function InterviewSession() {
 
                   {currentQ.test_cases && currentQ.test_cases.length > 0 && (
                     <div>
-                      <h3 style={{ fontSize: '0.95rem', marginBottom: 10 }}>Test cases</h3>
+                      <h3 style={{ fontSize: '0.95rem', marginBottom: 4 }}>Sample test cases</h3>
+                      <p className="text-muted" style={{ fontSize: '0.85rem', marginBottom: 10 }}>
+                        Your final score also uses hidden test cases that check edge cases.
+                      </p>
                       <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
                         {currentQ.test_cases.map((_, idx) => (
                           <button key={idx} onClick={() => setActiveTestCase(idx)}
@@ -543,7 +761,7 @@ export default function InterviewSession() {
                           <div>
                             <div className="label" style={{ marginBottom: 4 }}>Expected output</div>
                             <pre className="code-block">
-                              {typeof currentQ.test_cases[activeTestCase].expected_output === 'object' ? JSON.stringify(currentQ.test_cases[activeTestCase].expected_output) : currentQ.test_cases[activeTestCase].expected_output}
+                              {typeof currentQ.test_cases[activeTestCase].expected_output === 'string' ? currentQ.test_cases[activeTestCase].expected_output : JSON.stringify(currentQ.test_cases[activeTestCase].expected_output)}
                             </pre>
                           </div>
                         </div>
@@ -568,17 +786,30 @@ export default function InterviewSession() {
                     <div className={`callout ${codeResult.status?.includes('Accepted') ? 'callout-success' : 'callout-error'}`}
                       style={{ marginBottom: 14, fontFamily: 'var(--font-mono)', fontSize: 13, flexDirection: 'column' }}>
                       <strong style={{ color: 'inherit' }}>{codeResult.status}</strong>
-                      {codeResult.stdout && <div style={{ color: 'var(--ink)', whiteSpace: 'pre-wrap' }}>{codeResult.stdout}</div>}
+                      {codeResult.message && <div style={{ color: 'var(--ink)' }}>{codeResult.message}</div>}
+                      {codeResult.test_results?.length > 0 ? (
+                        <ul style={{ listStyle: 'none', padding: 0, margin: '6px 0 0', display: 'flex', flexDirection: 'column', gap: 6, color: 'var(--ink)' }}>
+                          {codeResult.test_results.map(t => (
+                            <li key={t.label}>
+                              <span style={{ color: t.passed ? 'var(--success)' : 'var(--danger)' }}>{t.passed ? '✓' : '✗'}</span> {t.label}
+                              {!t.passed && t.error && <div style={{ whiteSpace: 'pre-wrap', opacity: 0.85 }}>{t.error}</div>}
+                              {!t.passed && !t.error && !t.hidden && (
+                                <div style={{ whiteSpace: 'pre-wrap', opacity: 0.85 }}>Expected {JSON.stringify(t.expected)}, got {JSON.stringify(t.got)}</div>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : codeResult.stdout && <div style={{ color: 'var(--ink)', whiteSpace: 'pre-wrap' }}>{codeResult.stdout}</div>}
                       {codeResult.stderr && <div style={{ whiteSpace: 'pre-wrap' }}>{codeResult.stderr}</div>}
                     </div>
                   )}
 
                   <div style={{ display: 'flex', gap: 10 }}>
-                    <button onClick={handleRunCode} disabled={runningCode} className="btn btn-secondary" style={{ flex: 1 }}>
-                      {runningCode ? <><span className="spinner" /> Running…</> : <><Code size={15} /> Run code</>}
+                    <button onClick={handleRunCode} disabled={runningCode} className="btn btn-secondary" style={{ flex: 1 }} title="Runs the sample test cases shown on the left">
+                      {runningCode ? <><span className="spinner" /> Running…</> : <><Code size={15} /> Run sample tests</>}
                     </button>
                     <button onClick={() => handleBatchSubmit('coding')} disabled={submitting} className="btn btn-primary" style={{ flex: 1 }}>
-                      {submitting ? <><span className="spinner" /> Submitting…</> : 'Submit code'}
+                      {submitting ? <><span className="spinner" /> {thinkingMsg || 'Submitting…'}</> : 'Submit code and finish'}
                     </button>
                   </div>
                 </div>
@@ -586,7 +817,7 @@ export default function InterviewSession() {
 
             ) : isMcq ? (
               (() => {
-                const allNavMcqs = navigableQuestions.filter(q => q.phase === 'aptitude_mcq' || q.phase === 'role_mcq')
+                const allNavMcqs = navigableQuestions.filter(q => q.phase === sessionPhase)
                 const ci = allNavMcqs.findIndex(q => q.id === currentQ.id)
                 const prevQ = ci > 0 ? allNavMcqs[ci - 1] : null
                 const nextQ = ci < allNavMcqs.length - 1 ? allNavMcqs[ci + 1] : null
@@ -617,7 +848,8 @@ export default function InterviewSession() {
                           
                         >
                           <span className="option-key" aria-hidden="true">{String.fromCharCode(65 + oi)}</span>
-                          <span style={{ lineHeight: 1.45, flex: 1 }}>{opt}</span>
+                          {/* options are stored as "A) text"; the letter is already shown in the key */}
+                          <span style={{ lineHeight: 1.45, flex: 1 }}>{String(opt).replace(/^\s*[A-D][).:]\s*/, '')}</span>
                         </button>
                       ))}
                     </div>
@@ -636,9 +868,15 @@ export default function InterviewSession() {
                         {unansweredMcqs > 0 && (
                           <span className="text-secondary" style={{ fontSize: '0.9rem' }}>{unansweredMcqs} left unanswered</span>
                         )}
-                        <button onClick={() => handleBatchSubmit('all_mcqs')} disabled={submitting} className="btn btn-primary">
-                          {submitting ? <><span className="spinner" /> {thinkingMsg || 'Submitting…'}</> : 'Submit answers'}
-                        </button>
+                        {sessionPhase === 'aptitude_mcq' ? (
+                          <button onClick={() => goToRoleSection()} disabled={submitting} className="btn btn-primary">
+                            Continue to role questions <ChevronRight size={16} />
+                          </button>
+                        ) : (
+                          <button onClick={() => handleBatchSubmit('all_mcqs')} disabled={submitting} className="btn btn-primary">
+                            {submitting ? <><span className="spinner" /> {thinkingMsg || 'Submitting…'}</> : 'Submit answers'}
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -687,6 +925,8 @@ export default function InterviewSession() {
                 <div className="flex-between" style={{ marginTop: 18, flexWrap: 'wrap', gap: 12 }}>
                   <span className="text-muted tabular" style={{ fontSize: '0.9rem' }}>
                     {answer.split(/\s+/).filter(Boolean).length} words
+                    {voiceStatus === 'analyzing' && ' · Analyzing your voice…'}
+                    {voiceStatus === 'done' && ' · Voice confidence recorded'}
                   </span>
                   <button onClick={handleAdaptiveSubmit} disabled={submitting || !answer.trim()} className="btn btn-primary">
                     {submitting

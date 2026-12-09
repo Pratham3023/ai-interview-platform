@@ -176,7 +176,7 @@ export default function Landing() {
         <div className="container">
           <Reveal className="section-head">
             <h2>One sitting, start to finish</h2>
-            <p className="section-lede">About 35 questions. Leave whenever you need to; your answers are saved.</p>
+            <p className="section-lede">About 37 questions. Leave whenever you need to; your answers are saved.</p>
           </Reveal>
           <Stagger as="ol" className="steps" gap={0.12}>
             {STEPS.map((s, i) => (

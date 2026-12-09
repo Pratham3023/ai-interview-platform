@@ -38,7 +38,11 @@ export default function InterviewSetup() {
       toast.success('Interview started')
       navigate(`/interview/${data.session_id}`, {
         replace: true,
-        state: { firstQuestion: data.first_question, allNavigableQuestions: data.all_navigable_questions },
+        state: {
+          firstQuestion: data.first_question,
+          allNavigableQuestions: data.all_navigable_questions,
+          sectionTimeLimits: data.section_time_limits || {},
+        },
       })
     } catch (err) {
       toast.error(err.message || 'Couldn’t start the interview. Try again.')
@@ -107,6 +111,7 @@ export default function InterviewSetup() {
           <li><strong>15 aptitude questions.</strong> Multiple choice, any order.</li>
           <li><strong>15 role questions.</strong> Multiple choice on {finalRole || 'your chosen role'}.</li>
           <li><strong>5 follow-ups.</strong> Written answers, aimed at whatever you found hardest. You can speak instead of typing.</li>
+          <li><strong>2 coding problems.</strong> One easy, one medium, in Python. Graded on sample and hidden test cases.</li>
         </ol>
       </div>
 

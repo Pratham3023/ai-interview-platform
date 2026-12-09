@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     # ── Gemini AI ─────────────────────────────────────────────────────────────
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-2.5-flash"
+    # Faster model for latency-sensitive calls (writing the next deep-dive question)
+    GEMINI_FAST_MODEL: str = "gemini-3.5-flash-lite"
 
     # ── Piston Code Execution ─────────────────────────────────────────────────────
     PISTON_API_URL: str = Field("https://emacs.piston.rs/api/v2")

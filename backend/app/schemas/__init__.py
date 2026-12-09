@@ -78,6 +78,8 @@ class StartInterviewResponse(BaseModel):
     # All navigable questions (Phase 1 MCQ + Phase 2 MCQ + Coding) sent up-front
     # so the frontend can build the question palette without extra round-trips.
     all_navigable_questions: List[QuestionResponse] = []
+    # Seconds allowed per section, keyed by phase (aptitude_mcq, role_mcq, adaptive, coding)
+    section_time_limits: Dict[str, int] = {}
 
 
 class SubmitAnswerRequest(BaseModel):
@@ -116,6 +118,11 @@ class BatchAnswerRequest(BaseModel):
     answers: List[SingleAnswerPayload]
 
 
+class SectionTimeoutRequest(BaseModel):
+    session_id: str
+    phase: str                              # currently only "adaptive"
+
+
 class BatchAnswerResponse(BaseModel):
     phase: str
     submitted: int
@@ -145,6 +152,7 @@ class CodeSubmitResponse(BaseModel):
     memory: Optional[int] = None
     coding_score: float
     message: str
+    test_results: List[Dict[str, Any]] = []   # visible tests only carry input/expected/got
 
 
 # ── Scoring ───────────────────────────────────────────────────────────────────

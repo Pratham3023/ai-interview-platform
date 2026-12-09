@@ -761,7 +761,7 @@ export default function InterviewSession() {
                           <div>
                             <div className="label" style={{ marginBottom: 4 }}>Expected output</div>
                             <pre className="code-block">
-                              {typeof currentQ.test_cases[activeTestCase].expected_output === 'object' ? JSON.stringify(currentQ.test_cases[activeTestCase].expected_output) : currentQ.test_cases[activeTestCase].expected_output}
+                              {typeof currentQ.test_cases[activeTestCase].expected_output === 'string' ? currentQ.test_cases[activeTestCase].expected_output : JSON.stringify(currentQ.test_cases[activeTestCase].expected_output)}
                             </pre>
                           </div>
                         </div>
